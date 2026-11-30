@@ -11,6 +11,8 @@ Tasks Timeline runs on desktop only and needs Obsidian 1.11.4 or later. Tasks Ca
 ![Tasks Timeline](https://raw.githubusercontent.com/Leonezz/tasks-timeline-obsidian/master/assets/1.png)
 
 ![Obsidian Downloads](https://img.shields.io/badge/dynamic/json?logo=obsidian&color=%23483699&label=downloads&query=%24%5B%22tasks-calendar-wrapper%22%5D.downloads&url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json)
+[![project tokens](https://img.shields.io/badge/built%20with-4.2B%20tokens-10b981?style=flat&labelColor=18181b)](https://github.com/Leonezz/token-island)
+[![author tokens](https://tokens.zhuwenq.cc/u/leonezz/badge.svg?metric=tokens&label=author%20tokens&theme=auto)](https://github.com/Leonezz/token-island)
 
 Tasks Calendar Wrapper brings tasks from your [Obsidian](https://obsidian.md/) notes into a date-based timeline. Review what's due, keep overdue and unplanned tasks in view, and add tasks to your inbox without leaving the timeline. Filters and display options let you adapt the view to your workflow.
 
