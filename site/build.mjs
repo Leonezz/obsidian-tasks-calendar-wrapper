@@ -128,6 +128,7 @@ function page(t) {
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
+	${t.path === "/" ? '<meta name="google-site-verification" content="JestxvuHQvaaCAan17reXWjuHr2GiyZAx4kqCk-JRWo">' : ""}
 	${metadata(t, other)}
 	<link rel="icon" href="/assets/calendar.svg" type="image/svg+xml">
 	<link rel="preload" href="/assets/alpine-lake.webp" as="image">
