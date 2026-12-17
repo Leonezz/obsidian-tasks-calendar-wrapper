@@ -16,7 +16,7 @@ In **Settings > Community plugins > Browse**, search for **Tasks Calendar Wrappe
 2. Run **Open Tasks Timeline** from the command palette. The right sidebar brings tasks from your notes together.
 3. On desktop, right-click a task to change its due date, or click its status icon to complete it. Click the task text to return to the original note.
 
-The demo uses only Tasks Calendar Wrapper. If you also use [Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks), in-place completion requires Tasks 7.2.0 or later and its task editor requires 7.21.0 or later.
+[Try the two-note walkthrough](https://github.com/Leonezz/obsidian-tasks-calendar-wrapper/tree/master/ExampleVault#readme) to reschedule one task, complete another and check both changes in the original notes.
 
 ## Features
 
@@ -25,7 +25,35 @@ The demo uses only Tasks Calendar Wrapper. If you also use [Tasks](https://githu
 - Add tasks to an inbox or a chosen note from the quick entry panel.
 - Use Tasks emoji dates or Dataview fields, and choose how task markers and metadata are displayed.
 
-## Tasks Calendar Wrapper or Tasks Timeline?
+## Frequently asked questions
+
+### Can I see tasks from different Obsidian notes without writing queries?
+
+Yes. Tasks Calendar Wrapper collects Markdown checkboxes from across your vault in the right sidebar. Keep each task in the note where you wrote it and run **Open Tasks Timeline**. Wrapper reads Tasks-style due dates such as `📅 2026-12-17` without a query block.
+
+### Do I need the Tasks or Dataview plugin?
+
+No. Wrapper alone can display, reschedule and complete ordinary Markdown tasks. It reads both Tasks emoji dates and Dataview date fields. Completing a recurring task requires [Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks) to create the next occurrence.
+
+If you enable Tasks, use version 7.2.0 or later to complete tasks in the sidebar and 7.21.0 or later to open its task editor.
+
+### How do I see tasks due today and overdue tasks together?
+
+By default, **Forward tasks from past** brings overdue tasks into today's group without changing their due dates. Select **Focus on today** to hide the other days. Select it again to see upcoming tasks.
+
+### Can I change a due date from the sidebar?
+
+Yes. On desktop, right-click a task and choose **Set due date to tomorrow** or **Pick due date…**. The change is saved in the original note. Click the task text to check it. If the date menu is unavailable, check whether **Open the note instead of changing tasks in place** is enabled under **Advanced**.
+
+### Why does a task from a daily note appear on more than one day?
+
+Check the task for separate start, scheduled and due dates. Each can place it on a different day. In Wrapper 0.4.0, a task with only a due date uses that date. The daily note's filename does not add a second entry.
+
+### Does Tasks Calendar Wrapper work on mobile?
+
+Yes. Tap a task's text to open its note. With in-place editing enabled, tap **⋯** beside the task to change a date. Keep **Use builtin style** enabled for the touch controls.
+
+### Tasks Calendar Wrapper or Tasks Timeline?
 
 Both plugins require Obsidian 1.11.4 or later. You can keep using Wrapper without migrating.
 
@@ -34,7 +62,7 @@ Both plugins require Obsidian 1.11.4 or later. You can keep using Wrapper withou
 
 ## Overview
 
-The [example vault](https://github.com/Leonezz/obsidian-tasks-calendar-wrapper/tree/master/ExampleVault) shows another setup using the [Blue Topaz](https://github.com/whyt-byte/Blue-Topaz_Obsidian-css) light theme.
+The [example vault](https://github.com/Leonezz/obsidian-tasks-calendar-wrapper/tree/master/ExampleVault) includes a walkthrough and sample notes for priorities, task markers and daily notes. The screenshot below shows the [Blue Topaz](https://github.com/whyt-byte/Blue-Topaz_Obsidian-css) light theme.
 
 ![Tasks Calendar Wrapper in the example vault with the Blue Topaz light theme](imgs/overview.png)
 
@@ -69,21 +97,16 @@ Tap a task's text to open its note. With in-place editing enabled, tap **⋯** b
 
 ### Date format
 
-For dates of an item, if the item belongs to a daily note, then the date of that daily note will be setted as the item's _created date_. Additionally, the start date and scheduled date will also be setted as to daily note date if these two dates are not otherwise given.
+Use `YYYY-MM-DD` for dates in task text. For example, `🛫 2026-12-18` and `[start:: 2026-12-18]` both set a start date. Use `📅 2026-12-21` or `[due:: 2026-12-21]` for a due date.
 
-For general date format, it is recommend to use the [Tasks Plugin](https://github.com/obsidian-tasks-group/obsidian-tasks)'s emoji format or the [Dataview](https://github.com/blacksmithgu/obsidian-dataview) format. Both are supported in this plugin.
+Wrapper can also read a date from a daily note's filename. Under **Settings → Tasks Calendar Wrapper → New tasks → Daily notes**, set **Daily note format** to match your filenames. For `2026-12-18.md`, use `YYYY-MM-DD`.
 
-For example, an item with 2023-06-03 as the start date could be:
+| Task in `2026-12-18.md`                    | How Wrapper places it on the timeline                                  |
+| ------------------------------------------ | ---------------------------------------------------------------------- |
+| `- [ ] Send the cover proof`               | Uses December 18 for the undated task.                                 |
+| `- [ ] Send the cover proof 📅 2026-12-21` | Uses the December 21 due date. The filename adds no December 18 entry. |
 
-- [ ] task that starts at 2023-06-03 🛫 2023-06-03
-
-or:
-
-- [ ] task that starts at 2023-06-03 [start::2023-06-03]
-
-or in a daily note of date 2023-06-03:
-
-- [ ] task that starts at 2023-06-03
+Wrapper uses the filename only when the task has no date it can use on the timeline. It infers the created, start and scheduled dates for display. It leaves the Markdown unchanged and never infers a due date from the filename.
 
 ## Components
 
@@ -167,8 +190,8 @@ Modification to the options will take effect after 5 secs.
 - **Tasks Files**: Fileanmes separated by ',' to be displayed in the fileselect of the quick entry panel.
 - **Inbox**: Set a filename to be your 'Inbox', you can quickly append new tasks to it from the quick entry panel.
 - **Section For New Tasks**: Specify under which section the new tasks should be appended.
-- **Daily Note Folder**: Specify your daily note folder.
-- **Daily Note Format**: Specify in what format your daily note file are named. The input should be a valid moment format, please refer the [docs of moment.js](https://momentjs.com/docs/#/displaying/format/) for more details.
+- **Daily note folder** selects the folder for new tasks sent to a daily note from quick entry.
+- **Daily note format** sets the [Moment format](https://momentjs.com/docs/#/displaying/format/) used to recognize daily note filenames.
 - **Enable Year Header**: Show a year header before each year or not.
 - **Newest First**: Show the latest dates on top instead of the earliest.
 - **Hide Tasks of Specific Status**: If you would like not to see tasks with specific status in the view, list the markers separated by ',' here. All markers are available, but do note that if you would like to hide tasks of empty maker, use `[ ]` instead of ` `.
@@ -215,11 +238,11 @@ The plugins remain free, and support is always optional. [Bug reports](https://g
 [![project tokens](https://img.shields.io/badge/built%20with-4.2B%20tokens-10b981?style=flat&labelColor=18181b)](https://github.com/Leonezz/token-island)
 [![author tokens](https://tokens.zhuwenq.cc/u/leonezz/badge.svg?metric=tokens&label=author%20tokens&theme=auto)](https://github.com/Leonezz/token-island)
 
-# License
+## License
 
 MIT.
 
-# Development
+## Development
 
 The repository is a [pnpm](https://pnpm.io/) workspace:
 
@@ -238,6 +261,6 @@ pnpm test           # unit tests
 pnpm run build      # writes apps/obsidian-plugin/dist/main.js
 ```
 
-# Star History
+## Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=leonezz/obsidian-tasks-calendar-wrapper&type=Date)](https://star-history.com/#leonezz/obsidian-tasks-calendar-wrapper&Date)
