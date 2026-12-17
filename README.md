@@ -1,34 +1,22 @@
 # Tasks Calendar Wrapper
 
-## Try Tasks Timeline
+Write tasks in meeting notes, daily notes, or project notes. See what's due today and what's overdue in one [Obsidian](https://obsidian.md/) sidebar. No queries to maintain.
 
-[Tasks Timeline](https://github.com/Leonezz/tasks-timeline-obsidian) is the continuation of this plugin, rebuilt on [tasks-timeline-components](https://github.com/Leonezz/tasks-timeline-components). It is in Obsidian's community plugins: open **Settings > Community plugins > Browse** and search for "Tasks Timeline".
+[Install Tasks Calendar Wrapper](https://community.obsidian.md/plugins/tasks-calendar-wrapper) · [Watch the 20-second demo](imgs/wrapper-demo.gif) · [Version 0.4.0](https://github.com/Leonezz/obsidian-tasks-calendar-wrapper/releases/tag/0.4.0) · Maintained for bug fixes
 
-It also has a built-in [MCP](https://modelcontextprotocol.io/) server, so AI agents such as Claude or Cursor can read and update the tasks in your vault.
+![A meeting note and a daily note on the left. The sidebar shows an overdue cover proof and today's print run, each linked to its original note.](imgs/wrapper-sidebar.png)
 
-Tasks Timeline runs on desktop only and needs Obsidian 1.11.4 or later. Tasks Calendar Wrapper still receives bug fixes.
+## Installation
 
-![Tasks Timeline](https://raw.githubusercontent.com/Leonezz/tasks-timeline-obsidian/master/assets/1.png)
+In **Settings > Community plugins > Browse**, search for **Tasks Calendar Wrapper**, then select **Install** and **Enable**.
 
-![Obsidian Downloads](https://img.shields.io/badge/dynamic/json?logo=obsidian&color=%23483699&label=downloads&query=%24%5B%22tasks-calendar-wrapper%22%5D.downloads&url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json)
-[![project tokens](https://img.shields.io/badge/built%20with-4.2B%20tokens-10b981?style=flat&labelColor=18181b)](https://github.com/Leonezz/token-island)
-[![author tokens](https://tokens.zhuwenq.cc/u/leonezz/badge.svg?metric=tokens&label=author%20tokens&theme=auto)](https://github.com/Leonezz/token-island)
+## Usage
 
-Tasks Calendar Wrapper brings tasks from your [Obsidian](https://obsidian.md/) notes into a date-based timeline. Review what's due, keep overdue and unplanned tasks in view, and add tasks to your inbox without leaving the timeline. Filters and display options let you adapt the view to your workflow.
+1. Add a task to any note, for example `- [ ] Send the cover proof 📅 2026-12-16`. Use today's date to try it, or yesterday's to see an overdue task.
+2. Run **Open Tasks Timeline** from the command palette. The right sidebar brings tasks from your notes together.
+3. On desktop, right-click a task to change its due date, or click its status icon to complete it. Click the task text to return to the original note.
 
-## Support development
-
-I maintain Tasks Calendar Wrapper and its continuation, [Tasks Timeline](https://github.com/Leonezz/tasks-timeline-obsidian). If either helps you manage your tasks, you can make a one-time contribution through [Buy Me a Coffee](https://buymeacoffee.com/zhuwenqa) or [Ko-fi](https://ko-fi.com/zhuwenqa).
-
-Your support helps me spend time on bug fixes, compatibility with Obsidian and related plugins, and performance improvements. [PayPal](https://www.paypal.com/paypalme/zhuwenq) and [Patreon](https://www.patreon.com/cw/zhuwenq) are also available if you prefer.
-
-The plugins remain free, and support is always optional. [Bug reports](https://github.com/Leonezz/obsidian-tasks-calendar-wrapper/issues), feedback and contributions are just as welcome.
-
-## Overview
-
-The [ExampleVault](https://github.com/Leonezz/obsidian-tasks-calendar-wrapper/tree/master/ExampleVault) provides an example using this plugin, the screen shot with the [Blue-Topaz](https://github.com/whyt-byte/Blue-Topaz_Obsidian-css) light theme is as follows:
-
-![](imgs/overview.png)
+The demo uses only Tasks Calendar Wrapper. If you also use [Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks), in-place completion requires Tasks 7.2.0 or later and its task editor requires 7.21.0 or later.
 
 ## Features
 
@@ -37,6 +25,19 @@ The [ExampleVault](https://github.com/Leonezz/obsidian-tasks-calendar-wrapper/tr
 - Add tasks to an inbox or a chosen note from the quick entry panel.
 - Use Tasks emoji dates or Dataview fields, and choose how task markers and metadata are displayed.
 
+## Tasks Calendar Wrapper or Tasks Timeline?
+
+Both plugins require Obsidian 1.11.4 or later. You can keep using Wrapper without migrating.
+
+- **Tasks Calendar Wrapper** works on desktop and mobile. Choose it for the sidebar shown above.
+- **[Tasks Timeline](https://github.com/Leonezz/tasks-timeline-obsidian)** is a separate desktop-only plugin built on [tasks-timeline-components](https://github.com/Leonezz/tasks-timeline-components). It includes an optional [MCP](https://modelcontextprotocol.io/) server for AI clients. [Preview its interface](https://raw.githubusercontent.com/Leonezz/tasks-timeline-obsidian/master/assets/1.png).
+
+## Overview
+
+The [example vault](https://github.com/Leonezz/obsidian-tasks-calendar-wrapper/tree/master/ExampleVault) shows another setup using the [Blue Topaz](https://github.com/whyt-byte/Blue-Topaz_Obsidian-css) light theme.
+
+![Tasks Calendar Wrapper in the example vault with the Blue Topaz light theme](imgs/overview.png)
+
 ## About
 
 This is a simple wrapper for Obsidian-Tasks-Calendar (https://github.com/702573N/Obsidian-Tasks-Calendar) and Obsidian-Tasks-Timeline (https://github.com/702573N/Obsidian-Tasks-Timeline).
@@ -44,9 +45,7 @@ This is a simple wrapper for Obsidian-Tasks-Calendar (https://github.com/702573N
 This plugin provides setting pages and update support for [702573N](https://github.com/702573N)'s great work, for detailed information
 about the options, see [Obsidian-Tasks-Calendar](https://github.com/702573N/Obsidian-Tasks-Calendar) and [Obsidian-Tasks-Timeline](https://github.com/702573N/Obsidian-Tasks-Timeline).
 
-## Usage
-
-Open the command palette, search for **Open Tasks Timeline**, and select the command.
+## Controls
 
 ### Keyboard
 
@@ -85,10 +84,6 @@ or:
 or in a daily note of date 2023-06-03:
 
 - [ ] task that starts at 2023-06-03
-
-## Installation
-
-This plugin is available on the community market.
 
 ## Components
 
@@ -207,6 +202,18 @@ Modification to the options will take effect after 5 secs.
     - A list property matches if any of its items does. Empty values never match.
 - **Include Paths**: Specify items of which paths should be counted as tasks.
 - **Filter Empty**: If enabled, tasks with empty content will not be displayed. If disabled, the raw text of the empty content tasks will be displayed.
+
+## Support development
+
+I maintain Tasks Calendar Wrapper and its continuation, [Tasks Timeline](https://github.com/Leonezz/tasks-timeline-obsidian). If either helps you manage your tasks, you can make a one-time contribution through [Buy Me a Coffee](https://buymeacoffee.com/zhuwenqa) or [Ko-fi](https://ko-fi.com/zhuwenqa).
+
+Your support helps me spend time on bug fixes, compatibility with Obsidian and related plugins, and performance improvements. [PayPal](https://www.paypal.com/paypalme/zhuwenq) and [Patreon](https://www.patreon.com/cw/zhuwenq) are also available if you prefer.
+
+The plugins remain free, and support is always optional. [Bug reports](https://github.com/Leonezz/obsidian-tasks-calendar-wrapper/issues), feedback and contributions are just as welcome.
+
+![Obsidian Downloads](https://img.shields.io/badge/dynamic/json?logo=obsidian&color=%23483699&label=downloads&query=%24%5B%22tasks-calendar-wrapper%22%5D.downloads&url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json)
+[![project tokens](https://img.shields.io/badge/built%20with-4.2B%20tokens-10b981?style=flat&labelColor=18181b)](https://github.com/Leonezz/token-island)
+[![author tokens](https://tokens.zhuwenq.cc/u/leonezz/badge.svg?metric=tokens&label=author%20tokens&theme=auto)](https://github.com/Leonezz/token-island)
 
 # License
 
