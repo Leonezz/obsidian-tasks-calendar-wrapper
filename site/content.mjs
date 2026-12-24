@@ -1,4 +1,6 @@
 export const en = {
+	guides: "Step-by-step guides",
+	also: "Next guide",
 	lang: "en",
 	locale: "en_US",
 	path: "/",
@@ -93,6 +95,8 @@ export const en = {
 	credit: "Made by",
 };
 export const zh = {
+	guides: "上手教程",
+	also: "继续阅读",
 	lang: "zh-Hans",
 	locale: "zh_CN",
 	path: "/zh/",
@@ -181,3 +185,112 @@ export const zh = {
 	source: "源代码",
 	credit: "作者",
 };
+
+// Both translations share the same example dates, order and URL slug.
+export const guides = [
+	{
+		slug: "today-and-overdue",
+		en: {
+			title: "See today’s and overdue tasks in Obsidian",
+			description:
+				"Combine tasks from different notes in one sidebar. Filter by tag, move an overdue task to tomorrow and check the change in the original note.",
+			sections: [
+				[
+					"Start with three dates",
+					"Install and enable <strong>Tasks Calendar Wrapper</strong> in Settings → Community plugins → Browse. For this exercise the plugin reads both date formats on its own. Paste each line into a different test note. Imagine today is March 10, 2027. When you try this, replace the dates with yesterday, today and tomorrow.",
+					"- [ ] Check microphone #field 📅 2027-03-09\n- [ ] Send call sheet #field [due:: 2027-03-10]\n- [ ] Return batteries #field 📅 2027-03-11",
+				],
+				[
+					"Gather the two tasks that need attention",
+					"Run <strong>Open Tasks Timeline</strong> from the command palette. In the plugin settings, under Display → Tasks shown under today, enable <strong>Forward tasks from past</strong>. Enter <code>#field</code> in the tag box and press Enter. Turn on <strong>Focus on today</strong>. The microphone check and the call sheet should appear together. Returning the batteries is still tomorrow’s job.",
+				],
+				[
+					"Isolate the overdue item",
+					"In the default Filter mode, select the <strong>Overdue</strong> counter. The microphone check should remain. Select it again to clear the filter. Forwarding can also bring undated tasks into today’s group. It changes the display without rewriting dates in your notes.",
+				],
+				[
+					"Move one deadline and check the file",
+					"Right-click the microphone check on desktop, or open its ⋯ menu on mobile. Choose <strong>Set due date to tomorrow</strong>. Turn off Focus on today, then click the task text in tomorrow’s group. Its original note should now contain the new due date. If clicking only opens the note, check the Advanced option <strong>Open the note instead of changing tasks in place</strong>.",
+					"- [ ] Check microphone #field 📅 2027-03-11",
+				],
+			],
+		},
+		"zh-Hans": {
+			title: "在 Obsidian 侧栏查看今天到期和已经逾期的任务",
+			description: "把分散在几篇笔记里的待办放在一起，按标签筛出逾期项，把其中一项改到明天，再回原笔记核对。",
+			sections: [
+				[
+					"准备三条不同日期的任务",
+					"在 Obsidian 设置的社区插件中搜索 <strong>Tasks Calendar Wrapper</strong>，安装并启用。插件本身就能读懂下面两种日期写法。假设今天是 2027 年 3 月 10 日，把下面三行分别放到三篇测试笔记里。实际操作时请把日期换成昨天、今天和明天。",
+					"- [ ] 检查麦克风 #field 📅 2027-03-09\n- [ ] 发拍摄通告 #field [due:: 2027-03-10]\n- [ ] 归还电池 #field 📅 2027-03-11",
+				],
+				[
+					"让今天要处理的两件事出现在一起",
+					"从命令面板运行 <strong>Open Tasks Timeline</strong>。进入插件设置的 Display → Tasks shown under today，打开 <strong>Forward tasks from past</strong>。在侧栏标签框输入 <code>#field</code> 并回车，再打开 <strong>Focus on today</strong>。现在能同时看到检查麦克风和发拍摄通告，归还电池仍在明天。",
+				],
+				[
+					"单独找出逾期项",
+					"在默认的 Filter 模式下，点一下 <strong>Overdue</strong> 计数，这时只剩检查麦克风。再点一次就会取消筛选。开启前移后，没有日期的任务也可能出现在今天分组。这个开关只改变展示位置，原笔记里的日期不会随之变化。",
+				],
+				[
+					"改期后回到原笔记核对",
+					"在电脑上右键点击检查麦克风，手机上点该任务的 ⋯ 菜单，选择 <strong>Set due date to tomorrow</strong>。关闭 Focus on today，点明天分组里的任务文字，检查原笔记中是否已写入新日期。若只能打开笔记，请核对 Advanced 下的 <strong>Open the note instead of changing tasks in place</strong> 是否已开启。",
+					"- [ ] 检查麦克风 #field 📅 2027-03-11",
+				],
+			],
+		},
+	},
+	{
+		slug: "daily-notes",
+		en: {
+			title: "Add tasks to an Obsidian daily note from the sidebar",
+			description:
+				"Choose a journal folder and heading for quick entry. Learn how the filename, scheduled date and due date affect where a task appears.",
+			sections: [
+				[
+					"Choose where new tasks go",
+					"Enable Tasks Calendar Wrapper and open its settings. Under <strong>New tasks → Daily notes</strong>, set Daily note folder to <code>Journal</code> and Daily note format to <code>YYYY-MM-DD</code>. Our example uses March 10, 2027. Use today’s date in your own vault. The folder controls the destination for quick entry. Tasks elsewhere in the vault can still appear.",
+				],
+				[
+					"Write one line in today’s note",
+					"Under <strong>New tasks → Quick entry</strong>, enable the quick entry panel. Set Section for new tasks to <code>## Tasks</code>. Run <strong>Open Tasks Timeline</strong>. Type <code>Scan field notes #field</code> in New task. The plugin adds the checkbox. In Save to, choose today’s Journal note, then choose Due → Tomorrow. Press Add and confirm creation if prompted.",
+				],
+				[
+					"Check the heading and the date",
+					"Open <code>Journal/2027-03-10.md</code> in the example. With Emoji date style, look for the line below. If the heading is missing, the plugin adds it at the end. Leave the section setting empty to append without a heading.",
+					"## Tasks\n- [ ] Scan field notes #field 📅 2027-03-11",
+				],
+				[
+					"Why can one task show up twice?",
+					"In the same note, compare these two lines. The first has no explicit date, so the filename can place it on March 10. The second has a scheduled date and a due date, so it can appear on both days. Click the text to check whether the rows lead to the same line before deleting anything.",
+					"- [ ] Label the folder\n- [ ] Send scans ⏳ 2027-03-10 📅 2027-03-11",
+				],
+			],
+		},
+		"zh-Hans": {
+			title: "从 Obsidian 侧栏把待办写进今天的日记",
+			description:
+				"设置日记目录、文件名和任务小节，试着把明天到期的任务写进今天的日记，再弄清同一条任务为何可能出现两次。",
+			sections: [
+				[
+					"选好日记目录",
+					"启用 Tasks Calendar Wrapper，在插件设置的 <strong>New tasks → Daily notes</strong> 中，把 Daily note folder 设为 <code>Journal</code>，Daily note format 设为 <code>YYYY-MM-DD</code>。示例用 2027 年 3 月 10 日，实际请换成今天。这里的目录决定快速录入写到哪里，其他笔记里的待办仍可以出现在侧栏。",
+				],
+				[
+					"在侧栏写一条任务",
+					"进入 <strong>New tasks → Quick entry</strong>，打开快速录入面板，把 Section for new tasks 设为 <code>## Tasks</code>。从命令面板运行 <strong>Open Tasks Timeline</strong>。在 New task 输入 <code>扫描采访笔记 #field</code>，插件会自动补上复选框。Save to 选今天的 Journal 日记，再选 Due → Tomorrow，点 Add。如果提示新建笔记，确认即可。",
+				],
+				[
+					"检查小节和截止日",
+					"按示例打开 <code>Journal/2027-03-10.md</code>。使用 Emoji 日期样式时，应该能看到下面两行。如果原来没有这个小节，插件会把它加在笔记末尾。把小节设置留空，就直接写到文末。",
+					"## Tasks\n- [ ] 扫描采访笔记 #field 📅 2027-03-11",
+				],
+				[
+					"同一条任务为什么会出现两次？",
+					"在这篇日记里试试下面两行。第一行没有显式日期，可以按文件名归到 3 月 10 日。第二行写了计划日和截止日，所以可能在两天都显示。删除前先点任务文字，看看两处是否指向原笔记里的同一行。",
+					"- [ ] 给文件夹贴标签\n- [ ] 发送扫描件 ⏳ 2027-03-10 📅 2027-03-11",
+				],
+			],
+		},
+	},
+];
