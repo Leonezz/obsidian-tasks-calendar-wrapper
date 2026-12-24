@@ -12,6 +12,8 @@ In **Settings > Community plugins > Browse**, search for **Tasks Calendar Wrappe
 
 ## Usage
 
+[Step-by-step guides](https://obsidian-tasks.zhuwenq.cc/#guides) · [Today and overdue tasks](https://obsidian-tasks.zhuwenq.cc/guides/today-and-overdue/) · [Quick entry for daily notes](https://obsidian-tasks.zhuwenq.cc/guides/daily-notes/) · [中文教程](https://obsidian-tasks.zhuwenq.cc/zh/#guides)
+
 1. Add a task to any note, for example `- [ ] Send the cover proof 📅 2026-12-16`. Use today's date to try it, or yesterday's to see an overdue task.
 2. Run **Open Tasks Timeline** from the command palette. The right sidebar brings tasks from your notes together.
 3. On desktop, right-click a task to change its due date, or click its status icon to complete it. Click the task text to return to the original note.

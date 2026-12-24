@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { en, zh } from "./content.mjs";
+import console from "node:console";
+import { fileURLToPath, URL } from "node:url";
+import { en, zh, guides } from "./content.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const output = here + "dist/";
@@ -15,7 +16,7 @@ function icon(name) {
 	return `<svg class="icon icon-${name}" width="20" height="20" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#${name}"></use></svg>`;
 }
 
-function metadata(t, other) {
+function metadata(t, other, translations = locales) {
 	const url = origin + t.path;
 	const image = origin + "/assets/wrapper-sidebar.png";
 	const structured = {
@@ -50,8 +51,8 @@ function metadata(t, other) {
 	return `<title>${t.title}</title>
 		<meta name="description" content="${t.description}">
 		<link rel="canonical" href="${url}">
-		${locales.map((l) => `<link rel="alternate" hreflang="${l.lang}" href="${origin}${l.path}">`).join("\n")}
-		<link rel="alternate" hreflang="x-default" href="${origin}/">
+		${translations.map((l) => `<link rel="alternate" hreflang="${l.lang}" href="${origin}${l.path}">`).join("\n")}
+		<link rel="alternate" hreflang="x-default" href="${origin}${translations.find((l) => l.lang === "en").path}">
 		<meta name="theme-color" content="#fff9ef">
 		<meta property="og:title" content="${t.title}">
 		<meta property="og:description" content="${t.description}">
@@ -118,6 +119,50 @@ function preview(t) {
 	</div>`;
 }
 
+function guidePath(t, item) {
+	return `${t.path}guides/${item.slug}/`;
+}
+
+function guideList(t, current) {
+	return guides
+		.filter((item) => item !== current)
+		.map((item) => `<a class="guide-link" href="${guidePath(t, item)}">${item[t.lang].title}${icon("arrow")}</a>`)
+		.join("\n");
+}
+
+function guidePage(t, item) {
+	const translations = locales.map((l) => ({ ...l, ...item[l.lang], path: guidePath(l, item) }));
+	const copy = translations.find((l) => l.lang === t.lang);
+	const other = translations.find((l) => l.lang !== t.lang);
+	return `<!DOCTYPE html>
+<html lang="${t.lang}">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	${metadata(copy, other, translations)}
+	<link rel="icon" href="/assets/calendar.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="guide-page">
+	<a class="skip" href="#main">${t.skip}</a>
+	<header class="wrap top"><a class="brand" href="${t.path}"><img src="/assets/calendar.svg" alt="" width="37" height="37">${manifest.name}</a>
+		<nav aria-label="${t.nav}"><a class="language" href="${other.path}" lang="${other.lang}" hreflang="${other.lang}">${icon("globe")}${t.other}</a></nav>
+	</header>
+	<main id="main" class="guide-body">
+		<article>
+			<a class="kicker" href="${t.path}#guides">← ${t.guides}</a>
+			<h1>${copy.title}</h1>
+			<p class="guide-lead">${copy.description}</p>
+			${copy.sections.map(([heading, body, example], i) => `<section><h2><span>0${i + 1}</span>${heading}</h2><p>${body}</p>${example ? `<pre><code>${example}</code></pre>` : ""}</section>`).join("\n")}
+		</article>
+		<aside><p class="kicker">${t.also}</p>${guideList(t, item)}</aside>
+		<a class="button primary" href="${store}">${icon("download")}${t.install}</a>
+	</main>
+</body>
+</html>
+`;
+}
+
 function page(t) {
 	const other = t === en ? zh : en;
 	const brand = `<a class="brand" href="${t.path}"><img src="/assets/calendar.svg" alt="" width="37" height="37">${manifest.name}</a>`;
@@ -177,6 +222,10 @@ function page(t) {
 				<span class="video-button">${icon("play")}${t.watch}<span>0:21</span></span>
 			</a>
 		</section>
+		<section class="guide-list wrap" id="guides" aria-labelledby="guides-heading">
+			<h2 id="guides-heading" class="kicker">${t.guides}</h2>
+			${guideList(t)}
+		</section>
 		<section class="faq wrap" id="faq" aria-labelledby="faq-title">
 			<div><h2 id="faq-title">${t.questions}</h2><a class="arrow-link" href="${repo}#readme">${t.guide}${icon("arrow")}</a></div>
 			<div class="answers">
@@ -230,13 +279,25 @@ const assets = [
 ];
 for (const file of assets) copyFileSync(here + "assets/" + file, output + "assets/" + file);
 copyFileSync(here + "../imgs/wrapper-sidebar.png", output + "assets/wrapper-sidebar.png");
-for (const t of locales) writeFileSync(output + t.path.slice(1) + "index.html", page(t));
+copyFileSync(here + "assets/favicon.ico", output + "favicon.ico");
+const paths = [];
+for (const t of locales) {
+	writeFileSync(output + t.path.slice(1) + "index.html", page(t));
+	paths.push(t.path);
+	for (const item of guides) {
+		const path = guidePath(t, item);
+		const folder = output + path.slice(1);
+		mkdirSync(folder, { recursive: true });
+		writeFileSync(folder + "index.html", guidePage(t, item));
+		paths.push(path);
+	}
+}
 writeFileSync(output + "robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`);
 writeFileSync(
 	output + "sitemap.xml",
 	`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${locales.map((t) => `\t<url><loc>${origin}${t.path}</loc></url>`).join("\n")}
+${paths.map((path) => `\t<url><loc>${origin}${path}</loc></url>`).join("\n")}
 </urlset>
 `,
 );
