@@ -12,15 +12,27 @@ test("the version in manifest.json has release notes", async () => {
 	assert.ok(note && note.items.length > 0, `add release notes for ${manifest.version} to utils/whatsnew.ts`);
 });
 
-test("the stable 0.4.0 entry is first and store updates or fresh installs show its cumulative notes", async () => {
+test("fresh installs and updates from 0.4.0 show only the new 0.4.1 notes", async () => {
 	const { notesSince } = await import("@tasks-calendar-wrapper/core");
 	const { RELEASE_NOTES } = await import("../utils/whatsnew");
-	assert.equal(RELEASE_NOTES[0].version, "0.4.0");
+	assert.equal(RELEASE_NOTES[0].version, "0.4.1");
 	assert.ok(RELEASE_NOTES[0].items.length > 0);
 	assert.ok(RELEASE_NOTES[0].items.every((item) => item.trim().length > 0));
 	assert.equal(new Set(RELEASE_NOTES.map((note) => note.version)).size, RELEASE_NOTES.length);
-	assert.deepEqual(notesSince(RELEASE_NOTES, "0.3.7", "0.4.0"), [RELEASE_NOTES[0]]);
-	assert.deepEqual(notesSince(RELEASE_NOTES, "", "0.4.0"), [RELEASE_NOTES[0]]);
+	assert.deepEqual(notesSince(RELEASE_NOTES, "0.4.0", "0.4.1"), [RELEASE_NOTES[0]]);
+	assert.deepEqual(notesSince(RELEASE_NOTES, "", "0.4.1"), [RELEASE_NOTES[0]]);
+});
+
+test("upgrades past 0.4.0 include both stable entries in order and skip beta notes", async () => {
+	const { notesSince } = await import("@tasks-calendar-wrapper/core");
+	const { RELEASE_NOTES } = await import("../utils/whatsnew");
+	const stable = RELEASE_NOTES.find((note) => note.version === "0.4.0");
+	assert.ok(stable);
+	assert.deepEqual(notesSince(RELEASE_NOTES, "0.3.7", "0.4.0"), [stable]);
+	assert.deepEqual(notesSince(RELEASE_NOTES, "", "0.4.0"), [stable]);
+	for (const previous of ["0.3.7", ...Array.from({ length: 6 }, (_, i) => `0.4.0-beta.${i + 1}`)]) {
+		assert.deepEqual(notesSince(RELEASE_NOTES, previous, "0.4.1"), [RELEASE_NOTES[0], stable]);
+	}
 });
 
 test("updates from every 0.4.0 beta show only the stable release's cumulative notes", async () => {
