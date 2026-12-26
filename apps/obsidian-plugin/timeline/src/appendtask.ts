@@ -1,5 +1,5 @@
 import type { TAbstractFile, Vault } from "obsidian";
-import { insertTaskUnderSection, parentFolder } from "@tasks-calendar-wrapper/core";
+import { parentFolder, prepareTaskInsertion, type QuickEntryReceipt } from "@tasks-calendar-wrapper/core";
 import type { TaskWriter } from "./taskwriter";
 
 /** The part of the vault that adding a task uses. */
@@ -20,14 +20,24 @@ export async function appendTaskToNote(
 	section: string,
 	taskLine: string,
 	confirmCreate: (path: string) => Promise<boolean>,
+	onSaved?: (receipt: QuickEntryReceipt) => void,
 ): Promise<boolean> {
 	const file = vault.getFileByPath(path) ?? findIgnoringCase(vault.getMarkdownFiles(), path);
 	if (file) {
-		const result = await writer.insert(file.path, (content) => insertTaskUnderSection(content, section, taskLine));
-		return result.kind === "written";
+		let receipt: QuickEntryReceipt | undefined;
+		const result = await writer.insert(file.path, (content) => {
+			const { content: next, line, ambiguous } = prepareTaskInsertion(content, section, taskLine);
+			receipt = { path: file.path, line, sourceLine: taskLine, ambiguous };
+			return next;
+		});
+		if (result.kind !== "written") return false;
+		if (receipt) onSaved?.(receipt);
+		return true;
 	}
 	if (!(await confirmCreate(path))) return false;
-	await vault.create(await pathInExistingFolder(vault, path), insertTaskUnderSection("", section, taskLine));
+	const { content, line, ambiguous } = prepareTaskInsertion("", section, taskLine);
+	const created = await vault.create(await pathInExistingFolder(vault, path), content);
+	onSaved?.({ path: created.path, line, sourceLine: taskLine, ambiguous });
 	return true;
 }
 

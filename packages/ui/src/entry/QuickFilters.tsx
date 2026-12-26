@@ -172,6 +172,7 @@ export function QuickFilters({
 	React.useEffect(() => {
 		if (lastRange.current === appliedRange) return;
 		lastRange.current = appliedRange;
+		if (!applied?.from && !applied?.to) setCustom(false);
 		setRange({ from: applied?.from ?? "", to: applied?.to ?? "" });
 		setRangeError("");
 	}, [appliedRange, applied?.from, applied?.to]);

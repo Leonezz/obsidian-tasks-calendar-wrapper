@@ -10,7 +10,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
+	copy,
 	focusToday,
+	groupTimeline,
 	taskRowModel,
 	type QueryResult,
 	type ResolvedTask,
@@ -155,9 +157,19 @@ function taskLine(resolved: ResolvedTask, settings: UserOption, highlighted: boo
 	return { line: rowLine(row.status, highlighted, badges), text: collapse(row.display) };
 }
 
+/** The same initial disclosure policy as an opened timeline, without any per-view toggles. */
+export function withSections(arranged: QueryResult, state: State, settings = settingsOf(state)): QueryResult {
+	return groupTimeline(arranged, {
+		counter: state.counter && state.behavior === "Filter" ? `${state.counter}Filter` : "",
+		expanded: { unplanned: settings.forward, ...(state.counter ? { [state.counter]: true } : {}) },
+		newestFirst: settings.newestFirst,
+	});
+}
+
 /** The lines the script writes for core's arrangement and Focus on today, laid out as the views render it, colours left out. */
 export function displayed(arranged: QueryResult, state: State, settings: UserOption): Line[] {
-	const shown = state.todayFocus ? focusToday(arranged) : arranged;
+	const grouped = withSections(arranged, state, settings);
+	const shown = state.todayFocus ? focusToday(grouped) : grouped;
 	const highlights = state.behavior === "Focus" && state.counter ? highlightedBy[state.counter] : [];
 	const lines: Line[] = [];
 	const add = (...texts: string[]) => lines.push(...texts.map((line) => ({ line })));
@@ -165,8 +177,8 @@ export function displayed(arranged: QueryResult, state: State, settings: UserOpt
 		if (year.showHeader) add(`year ${year.label}`);
 		for (const day of year.days) {
 			if (day.isEntry) add(...entryLines(arranged.counts));
-			if (day.tasks.length === 0) continue;
-			add(`date ${day.label}`);
+			if (day.section) add(`section ${copy.timeline.sections[day.section.kind]} ${day.section.count}`);
+			else if (day.tasks.length) add(`date ${day.label}`);
 			for (const resolved of day.tasks) {
 				lines.push(taskLine(resolved, settings, highlights.includes(resolved.status)));
 			}

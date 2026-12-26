@@ -145,6 +145,10 @@ test("serialized collector distinguishes an unsubmitted date draft from applied 
 	assert.equal(initial.semantic.controls.entryText, "");
 	assert.equal(initial.semantic.applied, null);
 	assert.ok(initial.semantic.rows.length > 0, "the golden timeline is fully mounted");
+	assert.ok(
+		initial.semantic.rows.some((row) => row.day === "unplanned"),
+		"an undated instance has its own key",
+	);
 	await draftDates(fixture.root());
 	const unsubmitted = fixture.collect();
 	assert.equal(unsubmitted.semantic.applied, null, "editing controls must not impersonate an applied filter");
@@ -230,6 +234,12 @@ test("collected row identity ignores React owner prefixes and rejects ambiguous 
 		);
 	}
 	assert.deepEqual(fixture.collect(), before);
+	const undated = rows.find((row) => row.classList.contains("unplanned"));
+	assert.ok(undated);
+	const original = undated.getAttribute("aria-labelledby")!;
+	undated.setAttribute("aria-labelledby", original.replace("-unplanned-", "-todo-"));
+	assert.throws(() => fixture.collect(), /section identity/i);
+	undated.setAttribute("aria-labelledby", original);
 	const first = rows[0];
 	assert.ok(first);
 	const file = first.querySelector<HTMLElement>("a.file[aria-label]");

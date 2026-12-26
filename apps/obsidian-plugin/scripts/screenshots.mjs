@@ -344,6 +344,7 @@ async function timeline({ action, viewType, pluginId, label, theme, settleMs, wi
 				else if (element.matches(".counter"))
 					lines.push(`counter ${text(element)}, color ${style.color}, background ${style.backgroundColor}`);
 				else if (element.matches(".quickEntryPanel")) lines.push("quick entry");
+				else if (element.matches(".tcw-section")) lines.push(`section ${text(element)}`);
 				else if (element.matches(".dateLine")) lines.push(`date ${text(element)}`);
 				else {
 					const status = [...element.classList].filter((name) => name !== "task").join(" ");

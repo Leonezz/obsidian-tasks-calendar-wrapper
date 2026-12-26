@@ -2,8 +2,10 @@ import * as React from "react";
 import {
 	copy,
 	type DayGroup,
+	type EmptyTimeline,
 	type NewDateStyle,
 	type ResolvedTask,
+	type SectionKind,
 	type Store,
 	type TaskRowModel,
 } from "@tasks-calendar-wrapper/core";
@@ -14,7 +16,8 @@ import type { createTagFilterDraft } from "../entry/TagFilter";
 import { TodayFocus } from "../entry/TodayFocus";
 import { DayHeader } from "./DayHeader";
 import { DayContent } from "./DayContent";
-import { QuickEntryHandlerContext, type CounterId } from "../contexts";
+import { QuickEntryHandlerContext, ViewActionsContext, type CounterId } from "../contexts";
+import { chevronDownIcon } from "../icons";
 import { recordRender } from "../renderprobe";
 import { WindowGap, type WindowDayPlan } from "./Windowed";
 
@@ -31,6 +34,7 @@ export type EntryProps = {
 	readonly todayFocus?: boolean;
 	readonly todayKey?: string;
 	readonly activeCounter?: CounterId;
+	readonly empty?: EmptyTimeline;
 	readonly draft?: ReturnType<typeof createQuickEntryDraft>;
 	readonly tagDraft?: ReturnType<typeof createTagFilterDraft>;
 	readonly priorityMenu?: Store<boolean>;
@@ -43,6 +47,7 @@ type DayProps = {
 	/** The day's year in the locale's digits. */
 	readonly yearLabel: string;
 	readonly entry?: EntryProps;
+	readonly onSectionChange?: (kind: SectionKind, open: boolean) => void;
 	readonly modelFor: (task: ResolvedTask) => TaskRowModel;
 	readonly window?: WindowDayPlan;
 };
@@ -53,16 +58,79 @@ export const sameDayProps = (prev: DayProps, next: DayProps): boolean =>
 	next.yearLabel === prev.yearLabel &&
 	next.modelFor === prev.modelFor &&
 	next.entry === prev.entry &&
+	next.onSectionChange === prev.onSectionChange &&
 	(next.day === prev.day ||
 		(next.day.key === prev.day.key &&
 			next.day.label === prev.day.label &&
 			next.day.isToday === prev.day.isToday &&
 			next.day.isEntry === prev.day.isEntry &&
 			next.day.dated === prev.day.dated &&
+			next.day.section?.kind === prev.day.section?.kind &&
+			next.day.section?.count === prev.day.section?.count &&
+			next.day.section?.expanded === prev.day.section?.expanded &&
 			next.day.statuses.length === prev.day.statuses.length &&
 			next.day.statuses.every((status, index) => status === prev.day.statuses[index]) &&
 			next.day.tasks.length === prev.day.tasks.length &&
 			next.day.tasks.every((task, index) => task === prev.day.tasks[index])));
+
+function EmptyState({ empty, counter }: { readonly empty: EmptyTimeline; readonly counter?: CounterId }) {
+	const { reason, count } = empty;
+	const { handleFilterEnable, quickFilter } = React.useContext(QuickEntryHandlerContext);
+	const actions = React.useContext(ViewActionsContext);
+	const messages = copy.timeline.empty;
+	function explanation() {
+		switch (reason) {
+			case "today":
+				return messages.today({ count, counter });
+			case "date":
+				return messages.date({ unplanned: counter === "unplanned" });
+			case "tags":
+				return messages.tags({ tag: quickFilter?.tags?.length === 1 ? quickFilter.tags[0] : undefined });
+			case "priority":
+				return messages.priority({
+					priority: quickFilter?.priorities.length === 1 ? quickFilter.priorities[0] : undefined,
+				});
+			default:
+				return messages[reason];
+		}
+	}
+	function recover(event: React.MouseEvent<HTMLButtonElement>) {
+		if (reason === "none") return;
+		// Return the tab stop to the affected control when the recovery button disappears.
+		const button = event.currentTarget;
+		if (button.ownerDocument.activeElement === button) {
+			const selector = {
+				today: ".todayHeader",
+				date: ".dateScope",
+				tags: ".tagFilterBar input",
+				priority: ".priorityFilter summary",
+				counter: `.counter#${counter}`,
+			}[reason];
+			button.closest(".taskido")?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+		}
+		if (reason === "today") actions.toggleTodayFocus();
+		else if (reason === "counter") {
+			if (counter) actions.toggleCounter(counter);
+		} else if (quickFilter) {
+			handleFilterEnable(
+				reason === "date" ? undefined : quickFilter.from,
+				reason === "date" ? undefined : quickFilter.to,
+				reason === "priority" ? [] : [...quickFilter.priorities],
+				reason === "tags" ? [] : [...(quickFilter.tags ?? [])],
+			);
+		}
+	}
+	return (
+		<div className="tcw-empty" role="status">
+			<div>{explanation()}</div>
+			{reason !== "none" && (
+				<button type="button" className="tcw-recover" onClick={recover}>
+					{copy.timeline.recover[reason]}
+				</button>
+			)}
+		</div>
+	);
+}
 
 // Keep the former Consumer's subscription here so a filter change does not render an unchanged day.
 function EntryFilters({ entry }: { readonly entry: EntryProps }) {
@@ -86,6 +154,7 @@ function EntryFilters({ entry }: { readonly entry: EntryProps }) {
 				newDateStyle={entry.newDateStyle}
 				todayKey={entry.todayKey}
 			/>
+			{entry.empty && <EmptyState empty={entry.empty} counter={entry.activeCounter} />}
 		</div>
 	);
 }
@@ -99,6 +168,7 @@ export const Day = React.memo(function Day(props: DayProps) {
 	// Counted for the tests only; the production build drops the call and the probe.
 	process.env.NODE_ENV !== "production" && recordRender("DateView", props.day.key);
 	const { day, yearLabel, entry, modelFor, window } = props;
+	const { section } = day;
 	const className = day.isToday ? "details today" : "details";
 	const types = day.statuses.join(" ");
 	return (
@@ -109,7 +179,7 @@ export const Day = React.memo(function Day(props: DayProps) {
 					<EntryFilters entry={entry} />
 				</>
 			)}
-			{day.tasks.length > 0 && (
+			{(day.tasks.length > 0 || section) && (
 				<div
 					className={className + (entry === undefined ? " tcw-day" : "")}
 					data-year={yearLabel}
@@ -122,14 +192,28 @@ export const Day = React.memo(function Day(props: DayProps) {
 							: undefined
 					}
 				>
-					{!window || window.showHeader ? (
-						<DayHeader thisDate={day.label} />
-					) : (
+					{window && !window.showHeader && !section ? (
 						<WindowGap height={window.headerHeight} />
+					) : section ? (
+						<button
+							type="button"
+							className="dateLine tcw-section"
+							data-section={section.kind}
+							aria-expanded={section.expanded}
+							onClick={() => props.onSectionChange?.(section.kind, !section.expanded)}
+						>
+							<span aria-hidden="true">{chevronDownIcon}</span>
+							{copy.timeline.sections[section.kind]}
+							<span className="tcw-section-count">{section.count}</span>
+						</button>
+					) : (
+						<DayHeader thisDate={day.label} />
 					)}
-					<div className={className} data-year={yearLabel} data-types={types}>
-						<DayContent dayKey={day.key} tasks={day.tasks} modelFor={modelFor} window={window} />
-					</div>
+					{day.tasks.length > 0 && (
+						<div className={className} data-year={yearLabel} data-types={types}>
+							<DayContent dayKey={day.key} tasks={day.tasks} modelFor={modelFor} window={window} />
+						</div>
+					)}
 				</div>
 			)}
 		</div>

@@ -611,6 +611,10 @@ test("hover feedback keeps native task and entry controls within the hover media
 		.map(({ selectors, body }) => ({ selectors, body: whitespace(resolvedTokens(body)) }));
 	assert.deepEqual(hover, [
 		{
+			selectors: [".taskido button.tcw-section:hover", ".taskido button.tcw-recover:hover"],
+			body: "background: var(--background-modifier-hover);",
+		},
+		{
 			selectors: [".taskido .timeline .icon svg:hover"],
 			body: whitespace(`
 	color: var(--checkbox-border-color-hover);

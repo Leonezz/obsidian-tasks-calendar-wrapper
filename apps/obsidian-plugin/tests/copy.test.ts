@@ -238,6 +238,15 @@ test("every copy key is used", () => {
 		};
 		visit(source);
 	}
+	// Day selects these strings by the core section kind or the single recoverable filter.
+	for (const kind of ["unplanned", "todo", "overdue"]) used.add(`copy.timeline.sections.${kind}`);
+	for (const reason of ["today", "date", "tags", "priority", "counter", "none"]) {
+		used.add(`copy.timeline.empty.${reason}`);
+		if (reason !== "none") {
+			used.add(`copy.timeline.recover.${reason}`);
+			used.add(`copy.quickEntry.hidden.${reason}`);
+		}
+	}
 	// Brief-derived extension: the schema routes control, heading, type and application-time copy.
 	const types = [
 		"boolean",
@@ -384,6 +393,9 @@ const fragmentRoles: Readonly<Record<string, TimelineCopyRole>> = {
 	"quickEntry.metadataConflict": "sentence",
 	"quickEntry.createFailed": "sentence",
 	"quickEntry.addedTo": "sentence",
+	"quickEntry.waiting": "sentence",
+	"quickEntry.unknown": "sentence",
+	"quickEntry.excluded": "sentence",
 	"row.createdPrefix": "prefix",
 	"row.startPrefix": "prefix",
 	"row.scheduledPrefix": "prefix",
@@ -416,6 +428,7 @@ const modalSentences = new Set(["createNoteMessage", "removeRecurrenceMessage", 
 
 function timelineRole(name: string): TimelineCopyRole {
 	if (fragmentRoles[name]) return fragmentRoles[name];
+	if (name.startsWith("timeline.empty.") || name.startsWith("quickEntry.hidden.")) return "sentence";
 	const [group, key] = name.split(".");
 	if (["counters", "quickEntry", "row", "timeline", "commands", "menus"].includes(group)) return "label";
 	if (group === "modals") return modalSentences.has(key) ? "sentence" : "label";

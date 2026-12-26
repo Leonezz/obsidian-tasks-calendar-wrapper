@@ -5,7 +5,10 @@ import {
 	createQuery,
 	createStore,
 	dayKey,
+	emptyTimeline,
 	focusToday,
+	groupTimeline,
+	taskVisibility,
 	taskRowModel,
 	quickEntryTargets,
 	type ArrangeSettings,
@@ -14,18 +17,23 @@ import {
 	type CounterFilter,
 	type Counts,
 	type DateValue,
+	type EmptyTimeline,
 	type NewDateStyle,
+	type QuickEntryReceipt,
 	type QueryEnv,
 	type QueryResult,
 	type QuickFilter,
 	type Resolved,
 	type ResolvedTask,
 	type RowOptions,
+	type SectionExpansion,
+	type SectionKind,
 	type TaskRowModel,
 	type Task,
 	type Store,
 } from "@tasks-calendar-wrapper/core";
 import {
+	QuickEntryLocationContext,
 	RowWriteContext,
 	ViewActionsContext,
 	rowInstanceKey,
@@ -163,6 +171,8 @@ interface TimelineMemo {
 	focusElement?: HTMLElement;
 	/** A focused row left before its surviving neighbour had mounted. */
 	pendingFocusRestore?: string;
+	/** A user explicitly requested a task under a folded heading. */
+	pendingEntryReveal?: string;
 	/** Whether the stop row held DOM focus when this render began, before its commit could detach it. */
 	stopHadFocus: boolean;
 	eligibleIds: readonly string[];
@@ -276,6 +286,7 @@ function entryFor(
 	defaultFile: string,
 	todayKey: string,
 	newDateStyle: NewDateStyle,
+	empty: EmptyTimeline | undefined,
 ): EntryProps {
 	const previous = memo.entry;
 	const counters =
@@ -316,6 +327,8 @@ function entryFor(
 		previous.activeCounter !== activeCounter ||
 		previous.defaultFile !== defaultFile ||
 		previous.todayKey !== todayKey ||
+		previous.empty?.reason !== empty?.reason ||
+		previous.empty?.count !== empty?.count ||
 		previous.newDateStyle !== newDateStyle
 	)
 		memo.entry = {
@@ -325,6 +338,7 @@ function entryFor(
 			todayFocus,
 			todayKey,
 			activeCounter,
+			empty,
 			defaultFile,
 			newDateStyle,
 			draft: memo.entryDraft,
@@ -437,11 +451,35 @@ export function Timeline(props: TimelineProps) {
 	const now = host.now();
 	const { env, prepared } = props.queryEnv(now);
 	const counter = counterFilterOf(counterFilterValue, userOptions.counterBehavior);
-	const result = memo.query(
-		props.tasks,
-		{ settings: settingsFor(memo, userOptions, counter), counter, quickFilter: props.quickFilter },
-		env,
-		prepared,
+	const selectedCounter = counterFilterOf(counterFilterValue, "Filter");
+	const activeCounter = (["todo", "overdue", "unplanned"] as const).find((id) => selectedCounter === `${id}Filter`);
+	const view = { settings: settingsFor(memo, userOptions, counter), counter, quickFilter: props.quickFilter };
+	const query = memo.query(props.tasks, view, env, prepared);
+	// Keep disclosure state on the view. Selecting a counter opens its group temporarily, even in Focus mode.
+	const [manual, setManual] = React.useState<SectionExpansion>({});
+	const [foldedCounter, setFoldedCounter] = React.useState<CounterId>();
+	useClientLayoutEffect(() => {
+		if (foldedCounter && foldedCounter !== activeCounter) setFoldedCounter(undefined);
+	}, [foldedCounter, activeCounter]);
+	const onSectionChange = React.useCallback(
+		(kind: SectionKind, open: boolean) => {
+			if (kind === activeCounter) setFoldedCounter(open ? undefined : kind);
+			else setManual((state) => ({ ...state, [kind]: open }));
+		},
+		[activeCounter],
+	);
+	const result = React.useMemo(
+		() =>
+			groupTimeline(query, {
+				counter,
+				newestFirst: userOptions.newestFirst,
+				expanded: {
+					unplanned: !!userOptions.forward,
+					...manual,
+					...(activeCounter ? { [activeCounter]: activeCounter !== foldedCounter } : {}),
+				},
+			}),
+		[query, counter, userOptions.newestFirst, userOptions.forward, manual, activeCounter, foldedCounter],
 	);
 	const { counts } = result;
 	const renderedIds = React.useMemo(
@@ -488,9 +526,8 @@ export function Timeline(props: TimelineProps) {
 			link.tabIndex = link.closest(".task") === memo.focusElement ? 0 : -1;
 		// A control mounted since the last commit, such as a new tag, follows the stop row.
 		if (!focusChanged) return focusRow(memo, memo.focusId, true);
-		const eligible = days.filter((day) => !todayFocus || day.isToday);
 		const previousEligible = memo.eligibleIds;
-		memo.eligibleIds = eligible.flatMap((day) => day.tasks.map(({ task }) => rowInstanceKey(day.key, task.id)));
+		memo.eligibleIds = instanceIds;
 		const afterEntry = days
 			.slice(
 				Math.max(
@@ -498,7 +535,6 @@ export function Timeline(props: TimelineProps) {
 					days.findIndex((day) => day.isEntry),
 				),
 			)
-			.filter((day) => !todayFocus || day.isToday)
 			.flatMap((day) => day.tasks.map(({ task }) => rowInstanceKey(day.key, task.id)));
 		const stop = memo.focusId;
 		if (stop !== undefined && memo.eligibleIds.includes(stop)) return focusRow(memo, stop, true);
@@ -520,13 +556,47 @@ export function Timeline(props: TimelineProps) {
 		}
 	});
 	useClientLayoutEffect(() => window.commit(root.current));
+	useClientLayoutEffect(() => {
+		const target = memo.pendingEntryReveal;
+		if (!target) return;
+		memo.pendingEntryReveal = undefined;
+		if (!memo.eligibleIds.includes(target)) return;
+		void window.controller.revealInstance(target).then((found) => {
+			const doc = root.current?.ownerDocument;
+			if (found && doc && (!doc.activeElement || doc.activeElement === doc.body))
+				memo.rowElements.get(target)?.focus({ preventScroll: true });
+		});
+	});
+	// The query identity already includes the day, parse environment and filters. Scrolling a large view should
+	// neither reclassify an empty result nor make a live save notice search the full task list again.
+	const empty = React.useMemo(
+		() => emptyTimeline(shown, view, env, todayFocus, selectedCounter),
+		[shown, todayFocus, selectedCounter],
+	);
+	const location = React.useMemo<React.ContextType<typeof QuickEntryLocationContext>>(() => {
+		const savedTask = (receipt: QuickEntryReceipt) =>
+			shown.shown.find(
+				({ task }) =>
+					task.path === receipt.path && task.line === receipt.line && task.sourceLine === receipt.sourceLine,
+			);
+		return {
+			visibility(receipt) {
+				const task = savedTask(receipt);
+				return task && taskVisibility(task, shown, view, env, todayFocus);
+			},
+			reveal(receipt, section) {
+				const task = savedTask(receipt);
+				if (!task) return;
+				memo.pendingEntryReveal = rowInstanceKey(section, task.task.id);
+				onSectionChange(section, true);
+			},
+		};
+	}, [shown, todayFocus, onSectionChange]);
 
 	const baseStyles = timelineDisplayClasses(props.userOptions);
 	const counterFilter = counterClass(counterFilterValue, props.userOptions.counterBehavior);
 	const todayFocusClass = todayFocus ? "todayFocus" : "";
 	const userOptionValue = optionsFor(memo, userOptions, now);
-	const selectedCounter = counterFilterOf(counterFilterValue, "Filter");
-	const activeCounter = (["todo", "overdue", "unplanned"] as const).find((id) => selectedCounter === `${id}Filter`);
 	const entry = entryFor(
 		memo,
 		counts,
@@ -537,6 +607,7 @@ export function Timeline(props: TimelineProps) {
 		userOptionValue.select,
 		dayKey(now),
 		userOptions.newDateStyle ?? "emoji",
+		empty,
 	);
 	const { dateFormat, hideTags, tagPalette, useBuiltinStyle } = userOptionValue;
 	const modelFor = modelsFor(
@@ -554,22 +625,25 @@ export function Timeline(props: TimelineProps) {
 		>
 			<RowWriteContext.Provider value={rowWrites}>
 				<ViewActionsContext.Provider value={props.viewActions}>
-					<span>
-						{shown.years.map((year, i) => (
-							// Keyed by place, then by year, as before: a year added in front of the entry's year makes
-							// React build the entry day, and with it the quick entry panel, again.
-							<React.Fragment key={i}>
-								<Year
-									year={year}
-									entry={entry}
-									modelFor={modelFor}
-									window={window.active ? window : undefined}
-									yearIndex={i}
-									key={year.year}
-								/>
-							</React.Fragment>
-						))}
-					</span>
+					<QuickEntryLocationContext.Provider value={location}>
+						<span>
+							{shown.years.map((year, i) => (
+								// Keyed by place, then by year, as before: a year added in front of the entry's year makes
+								// React build the entry day, and with it the quick entry panel, again.
+								<React.Fragment key={i}>
+									<Year
+										year={year}
+										entry={entry}
+										onSectionChange={onSectionChange}
+										modelFor={modelFor}
+										window={window.active ? window : undefined}
+										yearIndex={i}
+										key={year.year}
+									/>
+								</React.Fragment>
+							))}
+						</span>
+					</QuickEntryLocationContext.Provider>
 				</ViewActionsContext.Provider>
 			</RowWriteContext.Provider>
 		</div>

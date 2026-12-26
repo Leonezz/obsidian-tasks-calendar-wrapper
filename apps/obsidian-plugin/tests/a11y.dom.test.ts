@@ -37,8 +37,14 @@ function get(root: ParentNode, selector: string): HTMLElement {
 	return element;
 }
 const rows = (root: ParentNode) => all(root, ".task");
+const inTodayView = (row: HTMLElement) =>
+	row.closest(".details.today") ||
+	(row.matches(".task.unplanned") &&
+		row
+			.closest(".details")
+			?.previousElementSibling?.matches('button[data-section="unplanned"][aria-expanded="true"]'));
 const eligibleRows = (root: HTMLElement) =>
-	rows(root).filter((row) => !root.classList.contains("todayFocus") || row.closest(".details.today"));
+	rows(root).filter((row) => !root.classList.contains("todayFocus") || inTodayView(row));
 const exposedControl = (el: HTMLElement) => {
 	if (el.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
 	const details = el.closest("details:not([open])");
@@ -472,6 +478,7 @@ test("Tab order follows the DOM: Today heading, counters, filters, quick entry, 
 		...all(panel, "select, input, button").filter(exposedControl),
 		stop,
 		...all(stop, rowControls),
+		get(root, 'button[data-section="unplanned"]'),
 	];
 	assert.ok(
 		all(root, "*").every((el) => el.tabIndex <= 0),
@@ -599,15 +606,14 @@ test("axe-core finds no violation of the six rules in any of the 42 states", asy
 		});
 });
 
-test("the list has exactly one Tab stop in every state, on a row of today when Focus on today is on", async (t) => {
+test("the list has one Tab stop, within today or the expanded Unplanned section in Focus on today", async (t) => {
 	for (const name of stateNames)
 		await t.test(name, async (s) => {
 			const fixture = await mountState(s, name);
 			const root = fixture.root();
 			assertRoving(root, defaultStop(root), name);
 			if (stateOf(name).todayFocus)
-				for (const row of rows(root).filter((row) => row.tabIndex === 0))
-					assert.ok(row.closest(".details.today"));
+				for (const row of rows(root)) assert.ok(inTodayView(row), `${name}: only today and unplanned rows`);
 		});
 });
 

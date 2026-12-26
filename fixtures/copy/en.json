@@ -34,6 +34,18 @@
 		"metadataConflict": "The task's date or priority cannot be changed safely. Edit its fields in the task text.",
 		"createFailed": "Could not add the task. Your draft was kept.",
 		"addedTo": "Added to {note}.",
+		"waiting": "Waiting for Obsidian to index the task.",
+		"unknown": "Could not confirm the exact line.",
+		"excluded": "Hidden by timeline settings.",
+		"hidden": {
+			"today": "Hidden by Focus on today.",
+			"date": "Outside this date range.",
+			"tags": "Hidden by the tag filter.",
+			"priority": "Hidden by the priority filter.",
+			"counter": "Hidden by the selected counter."
+		},
+		"showInNote": "Show in note",
+		"showInSection": "Show in {section}",
 		"newTask": "New task",
 		"selectNoteAria": "Select a note for the new task",
 		"priorityAria": "Filter by priority",
@@ -75,7 +87,27 @@
 	"timeline": {
 		"displayText": "Tasks Timeline",
 		"focusOnToday": "Focus on today",
-		"focusOnTodayAria": "Focus on today"
+		"focusOnTodayAria": "Focus on today",
+		"sections": {
+			"unplanned": "Unplanned",
+			"todo": "Undated to-dos",
+			"overdue": "Undated overdue tasks"
+		},
+		"empty": {
+			"today": "{count} tasks are on other days.",
+			"date": "No unplanned tasks in this date range.",
+			"tags": "No matching tasks with {tag}.",
+			"priority": "No {priority}-priority tasks.",
+			"counter": "No matching tasks for this counter.",
+			"none": "No matching tasks."
+		},
+		"recover": {
+			"today": "Show other days",
+			"date": "Remove date filter",
+			"tags": "Remove tag filter",
+			"priority": "Remove priority filter",
+			"counter": "Show all statuses"
+		}
 	},
 	"notices": {
 		"impossibleDate": "“{text}” has a {field} date that does not exist ({value}). Nothing was written.",

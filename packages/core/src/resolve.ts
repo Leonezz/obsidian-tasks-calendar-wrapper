@@ -215,7 +215,7 @@ export function noteVisible(
 
 const ownDates = (dates: TaskDates) => [dates.due, dates.scheduled, dates.start, dates.created, dates.completion];
 
-function hasAnyDate(dates: TaskDates, extraDates: DateEntries): boolean {
+export function hasAnyDate(dates: TaskDates, extraDates: DateEntries): boolean {
 	return ownDates(dates).some((date) => !!date) || extraDates.length > 0;
 }
 

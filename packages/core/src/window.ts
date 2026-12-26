@@ -89,7 +89,7 @@ export function flattenWindowSegments(result: QueryResult): readonly WindowSegme
 		year.days.forEach((day, dayIndex) => {
 			const inDay = { yearIndex, dayIndex, dayKey: day.key, day };
 			if (day.isEntry) segments.push(Object.freeze({ kind: "entry", key: "entry", ...inDay }));
-			if (day.tasks.length === 0) return;
+			if (day.tasks.length === 0 && !day.section) return;
 			segments.push(Object.freeze({ kind: "day", key: `d:${day.key}`, ...inDay }));
 			day.tasks.forEach((task, rowIndex) => {
 				const key = windowRowKey(day.key, task.task.id);

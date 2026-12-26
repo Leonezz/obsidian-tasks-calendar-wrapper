@@ -4,6 +4,8 @@ import moment from "moment";
 import "moment/locale/ar";
 
 import { arrange, createQuery, focusToday, query, type ViewState } from "../src/arrange";
+import { emptyTimeline, groupTimeline, taskVisibility } from "../src/visibility";
+import { flattenWindowSegments } from "../src/window";
 import { createDailyNoteDateCache } from "../src/dates";
 import { parseTaskLine } from "../src/parse";
 import { resolveTasks, type ResolveSettings } from "../src/resolve";
@@ -43,6 +45,114 @@ const listed = (result: ReturnType<typeof arrange>) =>
 	Object.fromEntries(
 		result.years.flatMap((year) => year.days.map((day) => [day.key, day.tasks.map((r) => r.visual)])),
 	);
+
+test("the unplanned section sits after today, exists when collapsed and never duplicates forwarded rows", () => {
+	for (const forward of [false, true]) {
+		const data = query(
+			[
+				task("- [ ] someday", "A.md"),
+				task("- [ ] today 📅 2026-09-18", "B.md"),
+				task("- [ ] next 📅 2026-09-19", "C.md"),
+			],
+			view({}, { forward }),
+			env,
+		);
+		const grouped = groupTimeline(data, { expanded: { unplanned: forward }, counter: "" });
+		assert.deepEqual(Object.keys(listed(grouped)), ["2026-09-18", "unplanned", "2026-09-19"]);
+		assert.deepEqual(listed(grouped)["2026-09-18"], ["today"]);
+		assert.deepEqual(listed(grouped).unplanned, forward ? ["someday"] : []);
+		assert.equal(grouped.years[0].days[1].section?.count, 1);
+		assert.equal(grouped.counts, data.counts);
+		assert.equal(flattenWindowSegments(grouped).filter((s) => s.key === "d:unplanned").length, 1);
+		const focused = focusToday(groupTimeline(data, { expanded: { unplanned: true }, counter: "" }));
+		assert.deepEqual(listed(focused), { "2026-09-18": ["today"], unplanned: ["someday"] });
+		assert.equal(emptyTimeline(focused, view({}, { forward }), env, true), undefined);
+	}
+});
+
+test("the section occupies today's place between dates in either order, even with the composer elsewhere", () => {
+	for (const newestFirst of [true, false]) {
+		for (const entryPosition of ["top", "bottom"] as const) {
+			const state = view({}, { forward: false, newestFirst, entryPosition });
+			const data = query(
+				[
+					task("- [ ] yesterday 📅 2026-09-17", "A.md"),
+					task("- [ ] idea", "B.md"),
+					task("- [ ] next 📅 2026-09-19", "C.md"),
+				],
+				state,
+				env,
+			);
+			const grouped = groupTimeline(data, { expanded: {}, counter: "", newestFirst });
+			const keys = ["2026-09-17", "unplanned", "2026-09-19"];
+			if (newestFirst) keys.reverse();
+			assert.deepEqual(Object.keys(listed(grouped)), keys);
+			assert.equal(grouped.entryDay, keys[entryPosition === "top" ? 0 : 2]);
+			assert.equal(grouped.years[0].days.filter((d) => d.isEntry).length, 1);
+		}
+	}
+});
+
+test("a creation date alone does not duplicate a task, and a daily note still infers its day", () => {
+	const tasks = [task("- [ ] idea ➕ 2025-12-31"), task("- [ ] daily", "2026-09-19.md")];
+	for (const forward of [true, false]) {
+		const state = view({}, { forward, dailyNoteFormat: "YYYY-MM-DD" });
+		const result = query(tasks, state, env);
+		const grouped = groupTimeline(result, { expanded: { unplanned: true }, counter: "" });
+		assert.deepEqual(
+			grouped.years.map((year) => year.year),
+			[2026],
+			"the creation date adds no year",
+		);
+		assert.deepEqual(listed(grouped).unplanned, ["idea"]);
+		assert.deepEqual(listed(grouped)["2026-09-19"], ["daily"]);
+		assert.deepEqual(Object.values(listed(grouped)).flat(), ["idea", "daily"]);
+		assert.equal(grouped.counts.unplanned, 1);
+	}
+});
+
+test("undated status markers stay reachable under their own counter without forwarding", () => {
+	const lines = ["- [/] active", "- [<] scheduled", "- [>] late", "- [ ] backlog", "- [x] done", "- [-] cancelled"];
+	for (const [counter, kind, expected] of [
+		["todoFilter", "todo", ["active", "scheduled"]],
+		["overdueFilter", "overdue", ["late"]],
+		["unplannedFilter", "unplanned", ["backlog"]],
+	] as const) {
+		const state = view({ counter }, { forward: false, counterBehavior: "Filter" });
+		const data = arrange(resolve(lines, state.settings), state, env);
+		const grouped = groupTimeline(data, { counter, expanded: { [kind]: true } });
+		assert.deepEqual(grouped.counts, { todo: 2, overdue: 1, unplanned: 1, done: 1, cancelled: 1 });
+		assert.deepEqual(listed(grouped), { "2026-09-18": [], [kind]: expected });
+	}
+});
+
+test("an empty list offers only a single change proven to restore a task under the other filters", () => {
+	const quickFilter = { from: "2026-09-18", to: "2026-09-24", tags: ["#print"], priorities: ["High"] };
+	const state = view({ counter: "todoFilter", quickFilter }, { counterBehavior: "Filter", forward: false });
+	function reason(line: string, today = false) {
+		const result = query([task(line)], state, env);
+		const grouped = groupTimeline(result, { counter: state.counter, expanded: {} });
+		return emptyTimeline(today ? focusToday(grouped) : grouped, state, env, today);
+	}
+	assert.deepEqual(reason("- [ ] later #print ⏫ 🛫 2026-09-20 📅 2026-09-21", true), { reason: "today", count: 1 });
+	assert.equal(reason("- [ ] now #print ⏫ 📅 2026-09-18", true), undefined);
+	assert.equal(reason("- [ ] outside #print ⏫ 📅 2026-10-20")?.reason, "date");
+	assert.equal(reason("- [ ] other #art ⏫ 📅 2026-09-19")?.reason, "tags");
+	assert.equal(reason("- [ ] other #print 📅 2026-09-19")?.reason, "priority");
+	assert.equal(reason("- [ ] both #art 📅 2026-09-19")?.reason, "none");
+	assert.equal(reason("- [ ] both #print ⏫ 📅 2026-10-20", true)?.reason, "none");
+});
+
+test("date filtering keeps its existing forwarding semantics even when a group is folded", () => {
+	for (const forward of [false, true]) {
+		const state = view({ quickFilter: { from: "2026-09-18", to: "2026-09-18", priorities: [] } }, { forward });
+		const queryResult = query([task("- [ ] idea")], state, env);
+		const grouped = groupTimeline(queryResult, { counter: "", expanded: {} });
+		assert.equal(grouped.counts.unplanned, forward ? 1 : 0);
+		assert.equal(taskVisibility(grouped.shown[0], grouped, state, env, false), forward ? "unplanned" : "date");
+		assert.equal(emptyTimeline(grouped, state, env, false)?.reason, forward ? undefined : "date");
+	}
+});
 
 test("counts follow the statuses, and to-do is everything else", () => {
 	const result = arrange(

@@ -121,6 +121,7 @@ export function displayedLines(html: string): Line[] {
 		else if (classes.includes("todayHeader")) lines.push({ line: `today header "${textOf(element)}"` });
 		else if (classes.includes("counter")) lines.push({ line: `counter ${textOf(element)}` });
 		else if (classes.includes("quickEntryPanel")) lines.push({ line: "quick entry" });
+		else if (classes.includes("tcw-section")) lines.push({ line: `section ${textOf(element)}` });
 		else if (classes.includes("dateLine")) lines.push({ line: `date ${textOf(element)}` });
 		else if (classes.includes("task")) {
 			const status = classes.filter((name) => name !== "task").join(" ");
