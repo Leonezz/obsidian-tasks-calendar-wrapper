@@ -122,6 +122,7 @@ test("collectTouchTargets measures every rendered target in a markup golden", (t
 			target.selector,
 		);
 	assert.ok(geometry.matches.some(({ element }) => element.matches("a.menu")));
+	assert.ok(geometry.expected.some(({ target }) => target === "undated section"));
 	assert.ok(geometry.matches.length > geometry.expected.length, "the golden includes hidden targets");
 	assert.deepEqual(measure(), geometry.expected);
 	assert.deepEqual(

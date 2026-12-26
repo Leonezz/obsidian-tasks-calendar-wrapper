@@ -27,6 +27,7 @@ import {
 	settingsOf,
 	stateNames,
 	stateOf,
+	withSections,
 	highlightedBy,
 	type State,
 } from "./visible-states";
@@ -113,16 +114,22 @@ test("timeline: Focus on today keeps today and its entry panel when filtered emp
 	]);
 });
 
-test("timeline: Focus on today renders only today's rows", async () => {
+test("timeline: Focus on today renders today's rows and independent undated sections", async () => {
 	const tasks = await goldenTasks();
 	const names = stateNames.filter((name) => stateOf(name).todayFocus);
 	assert.equal(names.length, 21);
 	for (const name of names) {
 		const state = stateOf(name);
 		const counter = state.counter ? (`${state.counter}Filter` as const) : "";
-		const result = query(tasks, { settings: settingsOf(state), counter }, { now: NOW, moment });
-		const today = result.years.flatMap((year) => year.days).find((day) => day.isToday);
-		assert.ok(today, name);
+		const result = withSections(
+			query(tasks, { settings: settingsOf(state), counter }, { now: NOW, moment }),
+			state,
+		);
+		const days = result.years.flatMap((year) => year.days).filter((day) => day.isToday || day.section);
+		assert.ok(
+			days.some((day) => day.isToday),
+			name,
+		);
 		const markup = parseMarkup(rendered(tasks, state));
 		assert.equal(allWithClass(markup, "year").length, 0, `${name}: no year headers`);
 		assert.deepEqual(
@@ -131,16 +138,15 @@ test("timeline: Focus on today renders only today's rows", async () => {
 				attrs["data-task"],
 				attrs["data-link"],
 			]),
-			today.tasks.map(({ task }) => [
-				String(task.line),
-				task.statusMarker,
-				task.section.path.replace("'", "&apos;"),
-			]),
-			`${name}: today's rows in order`,
+			days
+				.flatMap((day) => day.tasks)
+				.map(({ task }) => [String(task.line), task.statusMarker, task.section.path.replace("'", "&apos;")]),
+			`${name}: today's rows and undated tasks in order`,
 		);
-		assert.ok(
-			allWithClass(markup, "details").every((element) => classesOf(element).includes("today")),
-			`${name}: only today's details`,
+		assert.deepEqual(
+			allWithClass(markup, "dateLine").map((element) => element.attrs["data-section"] ?? textOf(element)),
+			days.filter((day) => day.section || day.tasks.length).map((day) => day.section?.kind ?? day.label),
+			`${name}: no other dated headings`,
 		);
 		for (const panel of ["quickFilterBar", "counters", "quickEntryPanel"])
 			assert.equal(allWithClass(markup, panel).length, 1, `${name}: ${panel}`);
@@ -178,7 +184,7 @@ test("timeline: each row carries its row model's place, marker, link and status,
 	const tasks = await goldenTasks();
 	const state = stateOf("light-today-all-days-no-counter");
 	const settings = settingsOf(state);
-	const result = query(tasks, { settings, counter: "" }, { now: NOW, moment });
+	const result = withSections(query(tasks, { settings, counter: "" }, { now: NOW, moment }), state);
 	const rows = allWithClass(parseMarkup(rendered(tasks, state)), "task");
 	const listed = result.years.flatMap((year) => year.days).flatMap((day) => day.tasks);
 	assert.equal(rows.length, listed.length);
@@ -236,7 +242,10 @@ test("timeline: days and years are marked with today, their year in the locale's
 		const counter = state.counter ? (`${state.counter}Filter` as const) : "";
 		const { result, markup } = inLocale(locale, () => ({
 			// Now in moment's language, as the timeline takes it when it renders.
-			result: query(tasks, { settings: settingsOf(state), counter }, { now: moment(), moment }),
+			result: withSections(
+				query(tasks, { settings: settingsOf(state), counter }, { now: moment(), moment }),
+				state,
+			),
 			markup: parseMarkup(rendered(tasks, state)),
 		}));
 		const outer = allWithClass(markup, "details").filter((element) => findClass(element, "dateLine"));
@@ -301,10 +310,9 @@ test("timeline: every day content carries the estimate", async (t) => {
 	for (const { name, quickFilter } of cases) {
 		await t.test(`${name}${quickFilter ? " with High priority" : ""}`, () => {
 			const state = stateOf(name);
-			const result = query(
-				tasks,
-				{ settings: settingsOf(state), counter: "", quickFilter },
-				{ now: NOW, moment },
+			const result = withSections(
+				query(tasks, { settings: settingsOf(state), counter: "", quickFilter }, { now: NOW, moment }),
+				state,
 			);
 			const shown = result.years.flatMap((year) => year.days).filter((day) => day.tasks.length > 0);
 			const markup = parseMarkup(rendered(tasks, state, {}, quickFilter));

@@ -1,5 +1,13 @@
 import * as React from "react";
-import type { DateField, QuickFilter, TaskRowModel, TextRange } from "@tasks-calendar-wrapper/core";
+import type {
+	DateField,
+	QuickEntryReceipt,
+	QuickFilter,
+	SectionKind,
+	TaskRowModel,
+	TextRange,
+	taskVisibility,
+} from "@tasks-calendar-wrapper/core";
 import type { ListChangeClock } from "./clickguard";
 import type { UiHost } from "./host";
 
@@ -76,8 +84,23 @@ export const TaskItemEventHandlersContext = React.createContext({
 	handleDateBadge: undefined as ((model: TaskRowModel, field: DateField) => void) | undefined,
 });
 
+/** A write can succeed before the host indexes its task, or even when note filters exclude it. */
+export interface QuickEntryTracking {
+	subscribe(listener: () => void): () => void;
+	indexState(receipt: QuickEntryReceipt): "waiting" | "indexed" | "ambiguous" | "excluded";
+	open(receipt: QuickEntryReceipt, locate: boolean, event: MouseEvent): void;
+	readonly slowMs: number;
+}
+
+export const QuickEntryLocationContext = React.createContext<{
+	visibility(receipt: QuickEntryReceipt): ReturnType<typeof taskVisibility> | undefined;
+	reveal(receipt: QuickEntryReceipt, section: SectionKind): void;
+} | null>(null);
+
 export const QuickEntryHandlerContext = React.createContext<{
-	handleCreateNewTask: (filePath: string, content: string) => Promise<boolean>;
+	/** A host that knows the written line can return the receipt in place of true. */
+	handleCreateNewTask: (filePath: string, content: string) => Promise<boolean | QuickEntryReceipt>;
+	tracking?: QuickEntryTracking;
 	handleFilterEnable: (
 		startDate: string | undefined,
 		enddate: string | undefined,

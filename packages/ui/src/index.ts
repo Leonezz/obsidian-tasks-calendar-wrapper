@@ -15,6 +15,7 @@ export {
 	type ViewState,
 	type ViewActions,
 	type CounterId,
+	type QuickEntryTracking,
 	type RowOverlay,
 	type RowOverlayStore,
 } from "./contexts";

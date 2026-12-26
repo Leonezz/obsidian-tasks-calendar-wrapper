@@ -258,6 +258,57 @@ function timelineHarness(
 	};
 }
 
+for (const counterBehavior of ["Filter", "Focus"] as const) {
+	test(`Unplanned restores disclosure in ${counterBehavior} mode`, async (t) => {
+		const f = timelineHarness(t);
+		const tasks = [
+			task(1, " "),
+			{ ...task(2), dates: { due: new FakeDate("2026-01-15") as unknown as DateValue } },
+		];
+		await f.render({ tasks, userOptions: { ...options, forward: false, counterBehavior } });
+		const group = () => f.container.querySelector<HTMLButtonElement>('[data-section="unplanned"]')!;
+		assert.equal(group().getAttribute("aria-expanded"), "false");
+		assert.equal(group().querySelector(".tcw-section-count")?.textContent, "1");
+		assert.equal(f.rows(), 1);
+		assert.equal(f.container.querySelector(".tcw-empty"), null);
+		await f.click("#unplanned");
+		assert.equal(group().getAttribute("aria-expanded"), "true");
+		assert.equal(f.rows(), counterBehavior === "Filter" ? 1 : 2);
+		assert.equal(f.container.querySelectorAll(".task.unplanned").length, 1);
+		assert.ok(f.container.querySelector(".taskido")?.classList.contains(`unplanned${counterBehavior}`));
+		await f.click("#unplanned");
+		assert.equal(group().getAttribute("aria-expanded"), "false");
+		await f.click(".tcw-section");
+		await f.click("#unplanned");
+		await f.click(".tcw-section");
+		assert.equal(group().getAttribute("aria-expanded"), "false");
+		await f.click("#unplanned");
+		assert.equal(
+			group().getAttribute("aria-expanded"),
+			"true",
+			"temporary folding does not change the manual state",
+		);
+		await f.render({ tasks: [...tasks] });
+		assert.equal(f.rows(), 2);
+	});
+}
+
+test("unplanned and undated in-progress rows keep distinct counters and remain keyboard reachable", async (t) => {
+	const f = timelineHarness(t);
+	await f.render({ userOptions: { ...options, forward: false, defaultTodayFocus: true } });
+	assert.equal(f.rows(), 0);
+	assert.equal(f.container.querySelectorAll(".tcw-section").length, 2);
+	assert.equal(f.container.querySelector(".tcw-empty"), null);
+	await f.click("#todo");
+	assert.equal(f.rows(), 1);
+	assert.ok(f.container.querySelector(".task.process"));
+	assert.equal(f.container.querySelector(".task")?.getAttribute("tabindex"), "0");
+	await f.click("#unplanned");
+	assert.equal(f.rows(), 1);
+	assert.ok(f.container.querySelector(".task.unplanned"));
+	assert.equal(f.container.querySelector(".todayHeader")?.getAttribute("aria-pressed"), "true");
+});
+
 test("models reused across a counter click", async (t) => {
 	const timeline = timelineHarness(t);
 	await timeline.render();

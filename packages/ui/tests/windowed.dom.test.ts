@@ -412,6 +412,33 @@ test("renders only the range plus overscan", async (t) => {
 	assert.equal(f.clock(), clock, "changing mounted rows does not change the full-list click guard");
 });
 
+test("an undated section can enter and leave windowing without losing the draft or mounting every row", async (t) => {
+	const f = harness(t, 1_100);
+	await f.render(
+		f.items().map((item) => ({ ...item, statusMarker: " ", checked: false, fullyCompleted: false })),
+		{ forward: false },
+	);
+	const group = () => f.container.querySelector<HTMLButtonElement>('[data-section="unplanned"]')!;
+	const input = f.container.querySelector("input.newTask");
+	assert.equal(group().getAttribute("aria-expanded"), "false");
+	assert.equal(f.container.querySelectorAll(".task").length, 0);
+	await act(() => group().click());
+	await f.flush();
+	assert.ok(f.container.querySelector(".tcw-windowed"));
+	assert.ok(f.container.querySelectorAll(".task").length < 40);
+	assert.equal(f.row(0)?.getAttribute("aria-setsize"), "1100");
+	await act(() => f.row(0)!.focus());
+	await act(() => f.row(0)!.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
+	await f.flush();
+	assert.ok(f.row(1099));
+	assert.strictEqual(f.view.document.activeElement, f.row(1099));
+	await act(() => group().click());
+	await f.flush();
+	assert.equal(f.container.querySelector(".tcw-windowed"), null);
+	assert.equal(f.container.querySelectorAll(".task").length, 0);
+	assert.strictEqual(f.container.querySelector("input.newTask"), input);
+});
+
 test("scrolling a stable result does not revisit or encode the full logical row list", async (t) => {
 	const f = harness(t);
 	let idReads = 0;

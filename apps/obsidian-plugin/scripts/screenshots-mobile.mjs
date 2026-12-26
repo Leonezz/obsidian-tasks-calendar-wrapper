@@ -20,6 +20,8 @@ export const TOUCH_TARGETS = [
 	{ name: "custom date", selector: ".dateRange input", required: false },
 	{ name: "apply date range", selector: ".applyDateRange", required: false },
 	{ name: "clear filters", selector: ".clearFilters", required: false },
+	{ name: "undated section", selector: "button.tcw-section", required: false },
+	{ name: "recovery action", selector: "button.tcw-recover", required: false },
 ];
 
 export const MOBILE_WIDTH = 390;

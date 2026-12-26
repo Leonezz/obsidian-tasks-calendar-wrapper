@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import type { TFile, TFolder } from "obsidian";
 
 import { appendTaskToNote } from "../timeline/src/appendtask";
-import { createStore, type LineTarget } from "@tasks-calendar-wrapper/core";
+import { createStore, type LineTarget, type QuickEntryReceipt } from "@tasks-calendar-wrapper/core";
+import { openSavedTask } from "../src/open-note";
 import { ConfirmModal } from "../src/confirm-modal";
 import { initialTimelineState } from "../src/state/timeline";
 import { bridgeActions, type BridgeProps } from "./component-harness";
 import type { TaskWriter, WriteResult } from "../timeline/src/taskwriter";
-import { ButtonComponent, FakeElement } from "./stubs/obsidian";
+import { ButtonComponent, FakeElement, MarkdownView } from "./stubs/obsidian";
 import { deferred, flush, writerHarness } from "./writer-harness";
 
 const task = "- [ ] new";
@@ -50,6 +51,78 @@ function fakeVault(notes: Record<string, string>, folders: string[] = []) {
 const neverAsked = async (): Promise<boolean> => {
 	throw new Error("the user should not be asked");
 };
+
+test("receipts identify the inserted line and actual note, including new headings, CRLF and new notes", async () => {
+	for (const [before, section, line, ambiguous] of [
+		["# Inbox\r\n## Tasks\r\n- [ ] older\r\n", "## Tasks", 2, false],
+		["# Inbox\nText", "## Tasks", 4, false],
+		["- [ ] new\n", "", 1, true],
+		["\uFEFF- [ ] new\n", "", 1, true],
+		[undefined, "## Tasks", 1, false],
+	] as const) {
+		const { vault, writer, contents } = fakeVault(before === undefined ? {} : { "Notes/Inbox.md": before }, [
+			"Notes",
+		]);
+		const saved: QuickEntryReceipt[] = [];
+		const path = before === undefined ? "notes/Inbox.md" : "notes/inbox.md";
+		assert.ok(
+			await appendTaskToNote(
+				vault,
+				writer,
+				path,
+				section,
+				task,
+				async () => true,
+				(r) => saved.push(r),
+			),
+		);
+		assert.deepEqual(saved, [{ path: "Notes/Inbox.md", sourceLine: task, line, ambiguous }]);
+		assert.equal(contents.get(saved[0].path)?.split(/\r?\n/u)[line], task);
+	}
+});
+
+test("a refused insert or declined note never publishes a receipt", async (t) => {
+	const { vault } = fakeVault({ "Inbox.md": "" });
+	const onSaved = t.mock.fn();
+	const writer: Pick<TaskWriter, "insert"> = {
+		async insert(_path, edit) {
+			edit("## Tasks");
+			return { kind: "cancelled" };
+		},
+	};
+	assert.equal(await appendTaskToNote(vault, writer, "Inbox.md", "", task, neverAsked, onSaved), false);
+	assert.equal(await appendTaskToNote(vault, writer, "Else.md", "", task, async () => false, onSaved), false);
+	assert.equal(onSaved.mock.callCount(), 0);
+});
+
+test("opening a saved task rechecks the live editor and never guesses a changed or duplicate row", async (t) => {
+	const receipt = { path: "Inbox.md", line: 1, sourceLine: task, ambiguous: false };
+	const file = { path: receipt.path };
+	const view = new MarkdownView();
+	view.file = file;
+	const cursor = t.mock.fn();
+	const read = t.mock.fn(async () => "\uFEFF# Inbox\r\n- [ ] new\r\n");
+	const opened = t.mock.fn(async (_file: unknown, _options: unknown) => {});
+	let editor: string | undefined;
+	view.editor = { getValue: () => editor!, setCursor: cursor };
+	view.getMode = () => "source";
+	const app = {
+		vault: { getFileByPath: () => file, cachedRead: read },
+		workspace: {
+			getLeavesOfType: () => (editor === undefined ? [] : [{ view }]),
+			getLeaf: () => ({ openFile: opened, view }),
+		},
+	};
+	await openSavedTask(app as never, receipt, true);
+	assert.deepEqual(opened.mock.calls[0].arguments, [file, { active: true, eState: { line: 1 } }]);
+	assert.deepEqual(cursor.mock.calls[0].arguments, [{ line: 1, ch: 0 }]);
+	for (editor of ["- [ ] new\n- [ ] new", "# Inbox\n- [ ] other\n- [ ] new", "# Inbox\n- [x] new"]) {
+		await openSavedTask(app as never, receipt, true);
+		assert.deepEqual(opened.mock.calls.at(-1)?.arguments, [file, { active: true }]);
+	}
+	assert.equal(read.mock.callCount(), 1, "the editor supersedes disk text");
+	assert.equal(cursor.mock.callCount(), 1);
+});
 
 // Vault.process reads and writes in one step, so an edit made in between is not lost
 

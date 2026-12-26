@@ -53,6 +53,7 @@ date Thursday, Jan, 15
   task start: scheduled earlier, starts today | Today · 7 days ago · Status > Status without dates
   task process: In Progress | Markers
   task process: in progress without a date | Status > Status without dates
+section Unplanned 85
   task unplanned: second task in a CRLF note | CRLF note · work
   task unplanned: test1 | Comments > Comments
   task unplanned: test2 | Comments > Comments

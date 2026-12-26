@@ -174,7 +174,7 @@ const rows = (view: RenderedView) =>
 	[...view.container.querySelectorAll(".task .content")].map((row) => row.textContent?.trim());
 
 /** Supplies the vault write ports used by the real plugin writer. */
-function writeEntries(h: ReturnType<typeof pluginHarness>) {
+function writeEntries(h: ReturnType<typeof pluginHarness>, indexed = true) {
 	Object.assign(h.vault.app.vault, {
 		getFileByPath: (path: string) => h.vault.app.vault.getAbstractFileByPath(path),
 		adapter: {
@@ -186,17 +186,17 @@ function writeEntries(h: ReturnType<typeof pluginHarness>) {
 			const before = h.vault.contentOf(file.path);
 			assert.ok(typeof before === "string", "quick entry writes an existing note");
 			const after = edit(before);
-			h.vault.write(file.path, after);
+			h.vault.write(file.path, after, { indexed });
 			return after;
 		},
 	});
 }
 
-async function quickEntry(view: RenderedView) {
+async function quickEntry(view: RenderedView, text = "new task") {
 	const input = view.container.querySelector<HTMLInputElement>("input.newTask");
 	assert.ok(input);
 	await act(() => {
-		Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input, "new task");
+		Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input, text);
 		input.dispatchEvent(new Event("input", { bubbles: true }));
 	});
 	await act(async () => {
@@ -463,6 +463,211 @@ test("the quick filter survives a reload", async (t) => {
 		),
 		["2026-01-14", "2026-01-16"],
 	);
+});
+
+test("Show other days preserves the to-do counter, quick filter and entry draft", async (t) => {
+	const h = pluginHarness(t, {
+		"Inbox.md":
+			"- [ ] first #print ⏫ 📅 2026-01-16\n- [ ] second #print ⏫ 📅 2026-01-17\n- [ ] other ⏫ 📅 2026-01-15",
+	});
+	const opened = await h.command(await h.load({ defaultTodayFocus: true, defaultFilters: "todoFilter" }));
+	await select(opened, "select.dateScope", "week");
+	await click(opened, ".priorityFilter summary");
+	await click(opened, '.priorityOptions input[value="High"]');
+	const tag = control(opened.container, '.tagFilterBar input[type="search"]');
+	const input = control(opened.container, "input.newTask") as HTMLInputElement;
+	const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
+	await act(() => {
+		setter.call(tag, "#print");
+		tag.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+	await act(() => tag.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+	await act(() => {
+		setter.call(input, "keep this draft");
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+	const filter = quickFilter();
+	assert.deepEqual(rows(opened), []);
+	assert.equal(control(opened.container, "#todo .count").textContent, "2");
+	assert.match(control(opened.container, ".tcw-empty").textContent!, /2 to-dos are on other days/);
+	control(opened.container, ".tcw-empty button").focus();
+	await click(opened, ".tcw-empty button");
+	assert.strictEqual(document.activeElement, control(opened.container, ".todayHeader"));
+	assertState(opened, true, false, "only today focus is released");
+	assert.strictEqual(quickFilter(), filter);
+	assert.deepEqual(rows(opened).sort(), ["first", "second"]);
+	assert.equal(input.value, "keep this draft");
+	await click(opened, ".todayHeader");
+	assert.deepEqual(rows(opened), []);
+});
+
+test("a highlighted counter explains off-day matches even while other statuses are visible", async (t) => {
+	const h = pluginHarness(t, { "Inbox.md": "- [ ] idea\n- [ ] later 📅 2026-01-16" });
+	const opened = await h.command(await h.load({ counterBehavior: "Focus", defaultTodayFocus: true }));
+	assert.deepEqual(rows(opened), ["idea"]);
+	await click(opened, "#todo");
+	assert.deepEqual(rows(opened), ["idea"]);
+	assert.match(control(opened.container, ".tcw-empty").textContent!, /1 to-do is on another day/);
+	await click(opened, ".tcw-recover");
+	assert.deepEqual(rows(opened), ["idea", "later"]);
+	assert.equal(control(opened.container, "#todo").getAttribute("aria-pressed"), "true");
+	assert.equal(opened.container.querySelector(".tcw-empty"), null);
+});
+
+test("tag, priority and counter recoveries each keep the other matching criteria", async (t) => {
+	const h = pluginHarness(t, { "Inbox.md": "- [ ] job #work 📅 2026-01-15" });
+	const opened = await h.command(await h.load({ defaultFilters: "todoFilter" }));
+	await select(opened, "select.dateScope", "week");
+	const tag = control(opened.container, '.tagFilterBar input[type="search"]');
+	await act(() => {
+		Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(tag, "#personal");
+		tag.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+	await act(() => tag.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+	assert.match(control(opened.container, ".tcw-empty").textContent!, /No matching tasks with #personal/);
+	await click(opened, ".tcw-recover");
+	assert.deepEqual(rows(opened), ["job"]);
+	assert.equal(quickFilter()?.tags, undefined);
+	await click(opened, ".priorityFilter summary");
+	await click(opened, '.priorityOptions input[value="High"]');
+	await click(opened, ".priorityFilter summary");
+	assert.match(control(opened.container, ".tcw-empty").textContent!, /No high-priority tasks/);
+	await click(opened, ".tcw-recover");
+	assert.deepEqual(rows(opened), ["job"]);
+	assert.equal(control(opened.container, "#todo").getAttribute("aria-pressed"), "true");
+	assert.deepEqual(quickFilter()?.priorities, []);
+	const filter = quickFilter();
+	await click(opened, "#overdue");
+	assert.equal(control(opened.container, ".tcw-recover").textContent, "Show all statuses");
+	await click(opened, ".tcw-recover");
+	assert.deepEqual(rows(opened), ["job"]);
+	assert.equal(control(opened.container, "#overdue").getAttribute("aria-pressed"), "false");
+	assert.strictEqual(quickFilter(), filter);
+	assert.equal(quickFilter()?.from, "2026-01-15");
+});
+
+test("a date recovery clears only the custom range and reaches an undated task", async (t) => {
+	const h = pluginHarness(t, { "Inbox.md": "- [ ] idea ⏫\n- [ ] visible ⏫ 📅 2026-01-15\n- [ ] low 🔽" });
+	const opened = await h.command(await h.load({ forward: false }));
+	await applyFilter(opened);
+	await click(opened, ".priorityFilter summary");
+	await click(opened, '.priorityOptions input[value="High"]');
+	await click(opened, "#unplanned");
+	assert.equal(control(opened.container, "#unplanned .count").textContent, "0");
+	assert.match(control(opened.container, ".tcw-empty").textContent!, /No unplanned tasks in this date range/);
+	assert.equal(control(opened.container, ".tcw-recover").textContent, "Remove date filter");
+	await click(opened, ".tcw-recover");
+	assert.deepEqual(rows(opened), ["idea"]);
+	assert.equal(control(opened.container, "#unplanned").getAttribute("aria-pressed"), "true");
+	assert.equal((control(opened.container, "select.dateScope") as HTMLSelectElement).value, "all");
+	assert.deepEqual(quickFilter()?.priorities, ["High"]);
+	assert.equal(quickFilter()?.from, undefined);
+	assert.equal(quickFilter()?.to, undefined);
+});
+
+test("a saved unplanned task can be revealed without forwarding, changing filters or writing twice", async (t) => {
+	const h = pluginHarness(t);
+	const opened = await h.command(await h.load({ forward: false }));
+	writeEntries(h);
+	await quickEntry(opened);
+	const status = control(opened.container, ".entryStatus");
+	assert.match(status.textContent!, /Added to Inbox\./);
+	assert.equal(control(status, "button").textContent, "Show in Unplanned");
+	assert.equal(control(opened.container, ".tcw-section").getAttribute("aria-expanded"), "false");
+	assert.equal(rows(opened).includes("new task"), false);
+	await click(opened, ".entryStatus button");
+	assert.equal(control(opened.container, ".tcw-section").getAttribute("aria-expanded"), "true");
+	assert.equal(rows(opened).filter((text) => text === "new task").length, 1);
+	assert.equal(opened.container.querySelector(".entryStatus button"), null);
+	assert.equal(h.vault.contentOf("Inbox.md")!.split("- [ ] new task").length, 2);
+	assert.equal(quickFilter(), undefined);
+});
+
+test("a saved task outside the range links to the exact line and follows subsequent filter changes", async (t) => {
+	const h = pluginHarness(t);
+	const opened = await h.command(await h.load({ forward: false, sectionForNewTasks: "## Tasks" }));
+	writeEntries(h);
+	const open = t.mock.fn(async (_file: unknown, _options: unknown) => {});
+	Object.assign(h.vault.app.workspace, { getLeaf: () => ({ openFile: open }) });
+	await select(opened, "select.dateScope", "week");
+	const filter = quickFilter();
+	await quickEntry(opened, "later 📅 2026-02-07");
+	assert.deepEqual(rows(opened), ["visible", "hidden"]);
+	assert.match(control(opened.container, ".entryStatus").textContent!, /Outside this date range/);
+	assert.equal(control(opened.container, ".entryStatus button").textContent, "Show in note");
+	await click(opened, ".entryStatus button");
+	assert.equal(open.mock.callCount(), 1);
+	assert.deepEqual(open.mock.calls[0].arguments[1], { active: true, eState: { line: 4 } });
+	assert.strictEqual(quickFilter(), filter);
+	await select(opened, "select.dateScope", "all");
+	assert.equal(opened.container.querySelector(".entryStatus button"), null);
+	assert.ok(rows(opened).includes("later"));
+	await click(opened, ".todayHeader");
+	assert.match(control(opened.container, ".entryStatus").textContent!, /Hidden by Focus on today/);
+	await click(opened, ".todayHeader");
+	await click(opened, "#overdue");
+	assert.match(control(opened.container, ".entryStatus").textContent!, /Hidden by the selected counter/);
+});
+
+test("identical task text can open the note but cannot select either row", async (t) => {
+	const h = pluginHarness(t, { "Inbox.md": "- [ ] new task\n" });
+	const opened = await h.command(await h.load({ forward: false }));
+	writeEntries(h);
+	const open = t.mock.fn(async (_file: unknown, _options: unknown) => {});
+	Object.assign(h.vault.app.workspace, { getLeaf: () => ({ openFile: open }) });
+	await quickEntry(opened);
+	assert.equal(control(opened.container, ".entryStatus button").textContent, "Open note");
+	await click(opened, ".entryStatus button");
+	assert.deepEqual(open.mock.calls[0].arguments[1], { active: true });
+});
+
+test("a late index changes only the matching receipt from waiting to its actual filter reason", async (t) => {
+	const h = pluginHarness(t);
+	const opened = await h.command(await h.load({ forward: false }));
+	writeEntries(h, false);
+	await select(opened, "select.dateScope", "week");
+	await quickEntry(opened, "waiting 📅 2026-04-03");
+	assert.match(control(opened.container, ".entryStatus").textContent!, /Waiting for Obsidian/);
+	await act(async () => {
+		h.vault.indexPending();
+		await settle();
+		await opened.view.onReloadTasks();
+	});
+	assert.match(control(opened.container, ".entryStatus").textContent!, /Outside this date range/);
+	assert.equal(control(opened.container, ".entryStatus button").textContent, "Show in note");
+});
+
+test("a known excluded inbox reports settings and offers a safe note link", async (t) => {
+	const h = pluginHarness(t);
+	const opened = await h.command(await h.load({ excludePaths: ["Inbox.md"] }));
+	writeEntries(h);
+	await quickEntry(opened);
+	assert.match(control(opened.container, ".entryStatus").textContent!, /Hidden by timeline settings/);
+	assert.equal(control(opened.container, ".entryStatus button").textContent, "Open note");
+	assert.equal(opened.container.querySelector(".tcw-empty button"), null);
+	assert.deepEqual(rows(opened), []);
+});
+
+test("index delay is not reported as filtering, and an old index update cannot replace a newer draft", async (t) => {
+	const h = pluginHarness(t);
+	const opened = await h.command(await h.load({ forward: false }));
+	writeEntries(h, false);
+	await select(opened, "select.dateScope", "week");
+	await quickEntry(opened);
+	assert.match(control(opened.container, ".entryStatus").textContent!, /Waiting for Obsidian/);
+	assert.equal(control(opened.container, ".entryStatus button").textContent, "Open note");
+	const input = control(opened.container, "input.newTask") as HTMLInputElement;
+	await act(() => {
+		Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input, "next draft");
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+	await act(async () => {
+		h.vault.indexPending();
+		await settle();
+		await opened.view.onReloadTasks();
+	});
+	assert.equal(input.value, "next draft");
+	assert.equal(opened.container.querySelector(".entryStatus"), null);
 });
 
 test("quick entry preserves the quick filter", async (t) => {

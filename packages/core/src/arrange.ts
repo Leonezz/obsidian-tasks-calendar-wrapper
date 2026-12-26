@@ -74,6 +74,12 @@ export interface Counts {
 }
 
 export interface DayGroup {
+	/** A named section shares row layout and keyboard navigation with a day, without assigning a date. */
+	readonly section?: {
+		readonly kind: "unplanned" | "todo" | "overdue";
+		readonly count: number;
+		readonly expanded: boolean;
+	};
 	readonly key: DayKey;
 	/** The day written in the date format. */
 	readonly label: string;
@@ -118,7 +124,7 @@ export interface QueryResult {
 }
 
 /** The statuses each counter counts, which its filter keeps. */
-const counterStatuses: Readonly<Record<Exclude<CounterFilter, "">, readonly TaskStatus[]>> = {
+export const counterStatuses: Readonly<Record<Exclude<CounterFilter, "">, readonly TaskStatus[]>> = {
 	todoFilter: [TaskStatus.due, TaskStatus.scheduled, TaskStatus.process, TaskStatus.start],
 	overdueFilter: [TaskStatus.overdue],
 	unplannedFilter: [TaskStatus.unplanned],
@@ -135,7 +141,7 @@ function datesOf(resolved: ResolvedTask, now: DateValue): DateValue[] {
 }
 
 /** Every day a task has a date on, each once. */
-function daysOf(resolved: ResolvedTask, now: DateValue): Set<DayKey> {
+export function daysOf(resolved: ResolvedTask, now: DateValue): Set<DayKey> {
 	return new Set(datesOf(resolved, now).map(dayKey));
 }
 
@@ -173,25 +179,24 @@ export function tasksListedOnDay(
 	return tasksOfDay.filter((r) => r.status !== TaskStatus.overdue && r.forwarded !== "forwarded");
 }
 
-/** The quick filter, as ObsidianBridge.handleFilterEnable applied it. */
+/** Both the list and its explanations must use the same inclusive dates, priority values and tag matching. */
+export function quickFilterTests(quick: QuickFilter | undefined, env: QueryEnv) {
+	const range = quick?.from && quick.to;
+	const from = range && parseLooseDate(env.moment, quick.from!);
+	const to = range && parseLooseDate(env.moment, quick.to!);
+	const wanted = quick?.tags?.map((tag) => tag.toLowerCase());
+	return {
+		date: (r: ResolvedTask) =>
+			!range || !!(from && to && datesOf(r, env.now).some((date) => betweenDaysInclusive(date, from, to))),
+		priority: (r: ResolvedTask) => !quick?.priorities.length || quick.priorities.includes(r.task.priority),
+		tags: (r: ResolvedTask) => !wanted?.length || r.task.tags.some((tag) => wanted.includes(tag.toLowerCase())),
+	};
+}
+
 function quickFiltered(shown: readonly ResolvedTask[], quick: QuickFilter | undefined, env: QueryEnv) {
 	if (!quick) return shown;
-	let tasks = shown;
-	if (quick.from && quick.to) {
-		const from = parseLooseDate(env.moment, quick.from);
-		const to = parseLooseDate(env.moment, quick.to);
-		// The days come from date inputs. One moment cannot read matched no task, which the view shows as it is.
-		tasks =
-			from && to
-				? tasks.filter((r) => datesOf(r, env.now).some((date) => betweenDaysInclusive(date, from, to)))
-				: [];
-	}
-	if (quick.priorities.length !== 0) tasks = tasks.filter((r) => quick.priorities.includes(r.task.priority));
-	if (quick.tags?.length) {
-		const wanted = quick.tags.map((tag) => tag.toLowerCase());
-		tasks = tasks.filter((r) => r.task.tags.some((tag) => wanted.includes(tag.toLowerCase())));
-	}
-	return tasks;
+	const tests = quickFilterTests(quick, env);
+	return shown.filter((r) => tests.date(r) && tests.priority(r) && tests.tags(r));
 }
 
 function countsOf(tasks: readonly ResolvedTask[]): Counts {
@@ -295,8 +300,10 @@ export function focusToday(result: QueryResult): QueryResult {
 					showHeader: false,
 					days: Object.freeze(
 						year.days
-							.filter((day) => day.isToday || day.isEntry)
-							.map((day) => (day.isToday ? day : Object.freeze({ ...day, tasks: Object.freeze([]) }))),
+							.filter((day) => day.isToday || day.isEntry || day.section)
+							.map((day) =>
+								day.isToday || day.section ? day : Object.freeze({ ...day, tasks: Object.freeze([]) }),
+							),
 					),
 				}),
 			),

@@ -160,8 +160,11 @@ export function collectExpandedFilter({ viewType }) {
 		const id = row.getAttribute("aria-labelledby")?.split(/\s+/)[0] ?? "";
 		const suffix = `-${encodeURIComponent(`${file}:${line}`)}-text`;
 		if (!id.endsWith(suffix)) throw new Error(`Cannot read the expanded-filter date instance from ${id}.`);
-		const day = id.slice(0, -suffix.length).slice(-10);
-		if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error(`Invalid expanded-filter date identity ${day}.`);
+		const prefix = id.slice(0, -suffix.length);
+		const day = /(?:^|-)(\d{4}-\d{2}-\d{2}|unplanned|todo|overdue)$/.exec(prefix)?.[1];
+		const section = row.closest(".tcw-day")?.querySelector(":scope > [data-section]")?.getAttribute("data-section");
+		if (!day || (section ? section !== day : !/^\d/.test(day)))
+			throw new Error(`Invalid expanded-filter date or section identity ${prefix}.`);
 		return {
 			day,
 			path: file,

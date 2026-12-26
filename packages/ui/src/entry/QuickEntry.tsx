@@ -10,10 +10,11 @@ import {
 	TasksPrioritySymbolToLabel,
 	type MomentFactory,
 	type NewDateStyle,
+	type QuickEntryReceipt,
 	type QuickFilter,
 	type Store,
 } from "@tasks-calendar-wrapper/core";
-import { QuickEntryHandlerContext, useHost } from "../contexts";
+import { QuickEntryHandlerContext, QuickEntryLocationContext, useHost, type QuickEntryTracking } from "../contexts";
 import { useStore } from "../hooks/useStore";
 
 export type QuickEntryDraft = {
@@ -30,6 +31,7 @@ export type QuickEntryDraft = {
 	readonly pending: boolean;
 	readonly error: string;
 	readonly savedTo: string;
+	readonly receipt?: QuickEntryReceipt;
 };
 
 /** The view owns this store, outside the keyed years/days which filters can remount. */
@@ -108,6 +110,55 @@ function taskText(draft: QuickEntryDraft, moment: MomentFactory, newDateStyle: N
 	return text;
 }
 
+/** Only a live success message observes the index. A new draft or a closed view drops the listener and timer. */
+function SavedEntry({
+	receipt,
+	tracking,
+}: {
+	readonly receipt: QuickEntryReceipt;
+	readonly tracking: QuickEntryTracking;
+}) {
+	const timeline = React.useContext(QuickEntryLocationContext);
+	const snapshot = () => tracking.indexState(receipt);
+	const indexed = React.useSyncExternalStore(tracking.subscribe, snapshot, snapshot);
+	const visibility = indexed === "indexed" ? timeline?.visibility(receipt) : undefined;
+	const waiting = indexed === "waiting" || (indexed === "indexed" && visibility === undefined);
+	const [slow, setSlow] = React.useState<QuickEntryReceipt>();
+	React.useEffect(() => {
+		if (!waiting) return;
+		const timer = setTimeout(() => setSlow(receipt), tracking.slowMs);
+		return () => clearTimeout(timer);
+	}, [receipt, tracking, waiting]);
+	if (visibility === "visible") return null;
+	if (visibility === "unplanned" || visibility === "todo" || visibility === "overdue")
+		return (
+			<button type="button" className="tcw-recover" onClick={() => timeline?.reveal(receipt, visibility)}>
+				{copy.quickEntry.showInSection({ section: copy.timeline.sections[visibility] })}
+			</button>
+		);
+	const locate = visibility !== undefined && visibility !== "unknown";
+	const detail =
+		visibility && visibility !== "unknown"
+			? copy.quickEntry.hidden[visibility]
+			: indexed === "excluded"
+				? copy.quickEntry.excluded
+				: waiting && slow !== receipt
+					? copy.quickEntry.waiting
+					: copy.quickEntry.unknown;
+	return (
+		<>
+			<span className="tcw-entry-detail">{detail}</span>
+			<button
+				type="button"
+				className="tcw-recover"
+				onClick={(event) => tracking.open(receipt, locate, event.nativeEvent)}
+			>
+				{locate ? copy.quickEntry.showInNote : copy.notices.openNote}
+			</button>
+		</>
+	);
+}
+
 export function QuickEntry({
 	taskFiles,
 	defaultFile,
@@ -150,7 +201,7 @@ export function QuickEntry({
 			: (taskFiles[0] ?? "");
 
 	function change(next: Partial<QuickEntryDraft>): void {
-		store.setState((current) => ({ ...current, ...next, error: "", savedTo: "" }));
+		store.setState((current) => ({ ...current, ...next, error: "", savedTo: "", receipt: undefined }));
 	}
 	function changeDue(due: string): void {
 		const current = store.getSnapshot();
@@ -183,12 +234,20 @@ export function QuickEntry({
 		if (submitted.pending || composing.current || !submitted.text.trim() || !filePath) return;
 		const content = taskText(submitted, host.moment, newDateStyle);
 		if (content === undefined) {
-			store.setState((current) => ({ ...current, error: copy.quickEntry.metadataConflict, savedTo: "" }));
+			store.setState((current) => ({
+				...current,
+				error: copy.quickEntry.metadataConflict,
+				savedTo: "",
+				receipt: undefined,
+			}));
 			return;
 		}
 		change({ pending: true });
 		try {
-			const added = await callback.handleCreateNewTask(filePath, content);
+			// Keep the receipt with this submission even if another view writes the same text concurrently.
+			const result = await callback.handleCreateNewTask(filePath, content);
+			const receipt = typeof result === "boolean" ? undefined : result;
+			const added = Boolean(result);
 			store.setState((current) => {
 				const unchanged =
 					current.text === submitted.text &&
@@ -206,7 +265,8 @@ export function QuickEntry({
 					customDue: added && unchanged ? false : current.customDue,
 					dueBasis: added && unchanged ? undefined : current.dueBasis,
 					priority: added && unchanged && current.priority === submitted.priority ? "" : current.priority,
-					savedTo: added ? getFileTitle(filePath) : "",
+					savedTo: added ? getFileTitle(receipt?.path ?? filePath) : "",
+					receipt: added ? receipt : undefined,
 				};
 			});
 		} catch {
@@ -340,7 +400,10 @@ export function QuickEntry({
 			)}
 			{draft.savedTo && (
 				<div className="entryStatus" role="status">
-					{copy.quickEntry.addedTo({ note: draft.savedTo })}
+					<span>{copy.quickEntry.addedTo({ note: draft.savedTo })}</span>
+					{draft.receipt && callback.tracking && (
+						<SavedEntry receipt={draft.receipt} tracking={callback.tracking} />
+					)}
 				</div>
 			)}
 		</div>

@@ -15,6 +15,14 @@ export interface SupportLink {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
 	{
+		version: "0.4.1",
+		items: [
+			'Find tasks without a date in the collapsible Unplanned section below today. With "Forward tasks from past" off, the section starts collapsed. Select the Unplanned counter to open it, then select it again to restore the previous state.',
+			"When a filter hides every matching task, the timeline explains why. If removing one filter brings tasks back, you can do that in one click and keep the other filters and your draft.",
+			"After quick entry, use Show in Unplanned to reveal a saved task in a collapsed section or Show in note to jump to a task hidden by filters. If the exact line is uncertain, Open note takes you to the file.",
+		],
+	},
+	{
 		version: "0.4.0",
 		items: [
 			"This version needs Obsidian 1.11.4 or later. The rebuilt plugin also supports older desktop installers and iOS 15 and 16.",

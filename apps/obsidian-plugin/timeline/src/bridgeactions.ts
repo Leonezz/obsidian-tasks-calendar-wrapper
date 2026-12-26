@@ -4,11 +4,13 @@ import {
 	createStore,
 	dayKey,
 	normalizeNotePath,
+	noteVisible,
 	pickResolveSettings,
 	type DateField,
 	type DateValue,
 	type DayKey,
 	type LineTarget,
+	type QuickEntryReceipt,
 	type QuickFilter,
 	type QueryEnv,
 	type Resolved,
@@ -16,14 +18,15 @@ import {
 	type Task,
 	type TaskRowModel,
 } from "@tasks-calendar-wrapper/core";
-import type { UiHost } from "@tasks-calendar-wrapper/ui";
+import type { QuickEntryTracking, UiHost } from "@tasks-calendar-wrapper/ui";
 import isEqual from "underscore/modules/isEqual.js";
 import { createResolveEnv } from "../../src/state/resolveenv";
 import { initialTimelineState, type TimelineState } from "../../src/state/timeline";
 import type { ViewStateHandle } from "../../src/state/viewstate";
 import { UserOption } from "../../src/useroptions";
 import { ConfirmModal } from "../../src/confirm-modal";
-import { openNoteAt } from "../../src/open-note";
+import { openNoteAt, openSavedTask } from "../../src/open-note";
+import { INDEXED_NOTICE_MS } from "./writerconstants";
 import { sameParseKey } from "../../utils/parsekey";
 import { tagSearchUri } from "../../utils/utils";
 import { moment } from "../../utils/moment";
@@ -123,8 +126,11 @@ export interface BridgeActions {
 type TaskItemHandlers = Pick<BridgeActions, "handleOpenFile" | "handleCompleteTask" | "handleTagClick"> & {
 	[Key in "handleModifyTask" | "handleRowMenu" | "handleDateBadge"]: BridgeActions[Key] | undefined;
 };
-type QuickEntryHandlers = Pick<BridgeActions, "handleCreateNewTask" | "handleFilterEnable" | "suggestTags"> &
-	Pick<BridgeState, "quickFilter">;
+type QuickEntryHandlers = Pick<BridgeActions, "handleFilterEnable" | "suggestTags"> &
+	Pick<BridgeState, "quickFilter"> & {
+		handleCreateNewTask(path: string, append: string): Promise<boolean | QuickEntryReceipt>;
+		readonly tracking: QuickEntryTracking;
+	};
 
 export function listChanged(before: TimelineState, next: TimelineState): boolean {
 	return next.shown !== before.shown || next.taskRevision !== before.taskRevision;
@@ -149,6 +155,71 @@ export function createBridgeActions(
 	const resolveEnv = props.resolveEnv ?? createResolveEnv();
 	let taskItemHandlers: TaskItemHandlers | undefined;
 	let quickEntryHandlers: QuickEntryHandlers | undefined;
+	const openFailed = (path: string, reason: unknown) => {
+		console.error("Tasks Calendar Wrapper: opening a note failed", reason);
+		reportNotice(
+			copy.notices.openFailure({
+				path,
+				reason: reason instanceof Error ? reason.message : String(reason),
+			}),
+			ERROR_NOTICE_MS,
+		);
+	};
+	const tracking: QuickEntryTracking = {
+		subscribe: props.store.subscribe,
+		slowMs: INDEXED_NOTICE_MS,
+		indexState({ path, sourceLine, line, ambiguous }) {
+			if (ambiguous) return "ambiguous";
+			const { tasks, options, resolved } = props.store.getSnapshot();
+			// Path filters can exclude a note before parsing. Absence alone is not evidence of a filter.
+			const { includePaths, excludePaths } = options;
+			if (!noteVisible({ path, tags: [] }, { includePaths, excludePaths })) return "excluded";
+			let match: Task | undefined;
+			for (const task of tasks) {
+				if (task.path !== path || task.sourceLine !== sourceLine) continue;
+				if (match || task.line !== line) return "ambiguous";
+				match = task;
+			}
+			if (!match) return "waiting";
+			if (resolved && !resolved.shown.shown.some((r) => r.task === match)) return "excluded";
+			return "indexed";
+		},
+		open(receipt, locate, event) {
+			void openSavedTask(app, receipt, locate && tracking.indexState(receipt) === "indexed", event).catch(
+				(reason) => openFailed(receipt.path, reason),
+			);
+		},
+	};
+	async function createQuickEntry(path: string, append: string): Promise<boolean | QuickEntryReceipt> {
+		const notePath = normalizePath(normalizeNotePath(path));
+		try {
+			let receipt: QuickEntryReceipt | undefined;
+			const added = await appendTaskToNote(
+				app.vault,
+				{
+					insert: async (path, edit) => {
+						const result = await props.writer.insert(path, edit);
+						props.onWriteResult?.({ path, line: 0, sourceLine: "" }, result);
+						if (result.kind === "written") props.onQuickEntryWritten?.(path, result.indexed);
+						return result;
+					},
+				},
+				notePath,
+				getState().userOptions.sectionForNewTasks,
+				"- [ ] " + append,
+				actions.confirmCreateNote,
+				(saved) => {
+					receipt = saved;
+				},
+			);
+			if (added) actions.onUpdateTasks();
+			return receipt ?? added;
+		} catch (reason) {
+			console.error("Tasks Calendar Wrapper: adding a task failed", reason);
+			reportNotice(writeFailureText({ path: notePath, line: 0, text: append }, reason), REFUSAL_NOTICE_MS);
+			return false;
+		}
+	}
 	const actions: BridgeActions = {
 		/** Refresh the written list without changing the view's filters. */
 		onUpdateTasks() {
@@ -172,31 +243,8 @@ export function createBridgeActions(
 			props.viewState.actions.setQuickFilter(quickFilter);
 		},
 
-		async handleCreateNewTask(path: string, append: string): Promise<boolean> {
-			const notePath = normalizePath(normalizeNotePath(path));
-			try {
-				const added = await appendTaskToNote(
-					app.vault,
-					{
-						insert: async (path, edit) => {
-							const result = await props.writer.insert(path, edit);
-							props.onWriteResult?.({ path, line: 0, sourceLine: "" }, result);
-							if (result.kind === "written") props.onQuickEntryWritten?.(path, result.indexed);
-							return result;
-						},
-					},
-					notePath,
-					getState().userOptions.sectionForNewTasks,
-					"- [ ] " + append,
-					actions.confirmCreateNote,
-				);
-				if (added) actions.onUpdateTasks();
-				return added;
-			} catch (reason) {
-				console.error("Tasks Calendar Wrapper: adding a task failed", reason);
-				reportNotice(writeFailureText({ path: notePath, line: 0, text: append }, reason), REFUSAL_NOTICE_MS);
-				return false;
-			}
+		async handleCreateNewTask(path, append): Promise<boolean> {
+			return Boolean(await createQuickEntry(path, append));
 		},
 
 		confirmCreateNote(path: string): Promise<boolean> {
@@ -213,16 +261,7 @@ export function createBridgeActions(
 		},
 
 		handleOpenFile(path: string, position: Pos, evt?: UserEvent) {
-			openNoteAt(app, path, position.start.line, evt).catch((reason) => {
-				console.error("Tasks Calendar Wrapper: opening a note failed", reason);
-				reportNotice(
-					copy.notices.openFailure({
-						path,
-						reason: reason instanceof Error ? reason.message : String(reason),
-					}),
-					ERROR_NOTICE_MS,
-				);
-			});
+			openNoteAt(app, path, position.start.line, evt).catch((reason) => openFailed(path, reason));
 		},
 
 		async handleModifyTask(model: TaskRowModel, evt: MouseEvent): Promise<WriteResult | void> {
@@ -330,7 +369,8 @@ export function createBridgeActions(
 		getQuickEntryHandlers(): QuickEntryHandlers {
 			if (!quickEntryHandlers || quickEntryHandlers.quickFilter !== getState().quickFilter) {
 				quickEntryHandlers = {
-					handleCreateNewTask: actions.handleCreateNewTask,
+					handleCreateNewTask: createQuickEntry,
+					tracking,
 					handleFilterEnable: actions.handleFilterEnable,
 					quickFilter: getState().quickFilter,
 					suggestTags: actions.suggestTags,

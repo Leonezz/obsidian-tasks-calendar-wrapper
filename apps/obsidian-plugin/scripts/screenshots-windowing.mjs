@@ -58,6 +58,7 @@ export function collectViewportRows({ container }) {
 		const textId = (element.getAttribute("aria-labelledby") ?? "").split(/\s+/)[0];
 		const day =
 			element.closest("[data-tcw-day]")?.getAttribute("data-tcw-day") ??
+			element.closest(".tcw-day")?.querySelector(":scope > [data-section]")?.getAttribute("data-section") ??
 			/-(-?\d{4,}-\d\d-\d\d)-.*-text$/.exec(textId)?.[1];
 		if (!day || path === null || lineText === null || !/^\d+$/.test(lineText))
 			throw new Error(`a viewport row has no stable day/path/line identity: ${element.outerHTML.slice(0, 600)}`);

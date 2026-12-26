@@ -204,6 +204,18 @@ test("collection uses positive intersection, the viewport client box and ancesto
 	);
 });
 
+test("unwindowed and windowed rows use the same undated section identity", (t) => {
+	const { root, add } = page(t);
+	const section = root.appendChild(document.createElement("div"));
+	section.className = "tcw-day";
+	section.appendChild(document.createElement("button")).setAttribute("data-section", "unplanned");
+	add(rect(20, 45, 90, 60), "idea", "unplanned", section);
+	const plain = collect().rows;
+	assert.equal(plain[0].day, "unplanned");
+	section.setAttribute("data-tcw-day", "unplanned");
+	assert.deepEqual(collect().rows, plain);
+});
+
 test("a visible row with no stable identity fails instead of disappearing from the comparison", (t) => {
 	const { add } = page(t);
 	add(rect(20, 30, 90, 50), "visible").removeAttribute("data-link");

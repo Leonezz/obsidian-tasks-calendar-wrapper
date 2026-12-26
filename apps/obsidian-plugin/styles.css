@@ -265,6 +265,81 @@
 	margin: var(--tcw-space-4) 0;
 }
 
+.taskido button.tcw-section,
+.taskido button.tcw-recover {
+	height: auto;
+	min-height: var(--tcw-select-height);
+	min-width: 0;
+	padding: var(--tcw-space-3);
+	border: none;
+	background: transparent;
+	box-shadow: none;
+	cursor: pointer;
+	white-space: normal;
+	font-weight: 600;
+}
+
+.taskido button.tcw-section {
+	width: 100%;
+	justify-content: flex-start;
+	gap: var(--tcw-space-3);
+	text-align: left;
+	margin: var(--tcw-space-3) 0;
+	color: var(--tcw-color-text, var(--text-normal));
+	font-size: var(--tcw-font-task);
+	border-block: var(--tcw-entry-border-width) solid var(--tcw-color-border, var(--background-modifier-border));
+	border-radius: 0;
+}
+
+.taskido .tcw-section svg {
+	display: block;
+	width: var(--tcw-tool-icon-size);
+	height: var(--tcw-tool-icon-size);
+	color: var(--tcw-color-muted, var(--text-muted));
+}
+
+.taskido .tcw-section[aria-expanded="false"] svg {
+	transform: rotate(-90deg);
+}
+
+.taskido .tcw-section-count {
+	margin-inline-start: auto;
+	color: var(--tcw-color-muted, var(--text-muted));
+	font-size: var(--tcw-font-select);
+	font-variant-numeric: tabular-nums;
+}
+
+.taskido .tcw-empty {
+	margin: var(--tcw-space-5) var(--tcw-space-4);
+	text-align: center;
+	overflow-wrap: anywhere;
+	font-size: var(--tcw-font-input);
+	color: var(--tcw-color-muted, var(--text-muted));
+}
+
+.taskido button.tcw-recover {
+	color: var(--tcw-color-focus, var(--taskido-color-focus));
+	font-size: var(--tcw-font-select);
+}
+
+.taskido :is(.tcw-section, .tcw-recover):focus-visible {
+	outline: var(--tcw-focus-ring);
+	outline-offset: var(--tcw-space-1);
+}
+
+.is-mobile .taskido button.tcw-section,
+.is-mobile .taskido button.tcw-recover {
+	min-height: var(--tcw-touch-target);
+	min-width: var(--tcw-touch-target);
+}
+
+@media (hover: hover) {
+	.taskido button.tcw-section:hover,
+	.taskido button.tcw-recover:hover {
+		background: var(--tcw-color-hover-bg, var(--background-modifier-hover));
+	}
+}
+
 .taskido .date {
 	color: var(--tcw-color-text, var(--text-normal));
 	font-size: var(--tcw-font-date);
@@ -755,7 +830,21 @@
 }
 
 .taskido .entryStatus {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--tcw-space-1) var(--tcw-space-3);
+	overflow-wrap: anywhere;
 	color: var(--tcw-color-muted, var(--text-muted));
+}
+
+.taskido .entryStatus .tcw-entry-detail {
+	order: 1;
+	flex-basis: 100%;
+}
+
+.taskido .entryStatus .tcw-recover {
+	margin-inline-start: auto;
 }
 
 .taskido .entryError,

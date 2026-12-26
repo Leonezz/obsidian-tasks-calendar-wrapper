@@ -171,6 +171,8 @@ test("a required target with no element fails, a missing ✏️ does not", () =>
 			".dateRange input",
 			".applyDateRange",
 			".clearFilters",
+			"button.tcw-section",
+			"button.tcw-recover",
 		],
 	);
 	assert.equal(new Set(TOUCH_TARGETS.map(({ name }) => name)).size, TOUCH_TARGETS.length);

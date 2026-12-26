@@ -59,6 +59,18 @@ export const copy = freezeCopy({
 		metadataConflict: "The task's date or priority cannot be changed safely. Edit its fields in the task text.",
 		createFailed: "Could not add the task. Your draft was kept.",
 		addedTo: ({ note }: { note: string }) => `Added to ${note}.`,
+		waiting: "Waiting for Obsidian to index the task.",
+		unknown: "Could not confirm the exact line.",
+		excluded: "Hidden by timeline settings.",
+		hidden: {
+			today: "Hidden by Focus on today.",
+			date: "Outside this date range.",
+			tags: "Hidden by the tag filter.",
+			priority: "Hidden by the priority filter.",
+			counter: "Hidden by the selected counter.",
+		},
+		showInNote: "Show in note",
+		showInSection: ({ section }: { section: string }) => `Show in ${section}`,
 		newTask: "New task",
 		selectNoteAria: "Select a note for the new task",
 		priorityAria: "Filter by priority",
@@ -102,6 +114,30 @@ export const copy = freezeCopy({
 		displayText: "Tasks Timeline",
 		focusOnToday: "Focus on today",
 		focusOnTodayAria: "Focus on today",
+		sections: { unplanned: "Unplanned", todo: "Undated to-dos", overdue: "Undated overdue tasks" },
+		empty: {
+			today: ({ count, counter }: { count: number; counter?: "todo" | "overdue" | "unplanned" }) => {
+				const what = counter === "todo" ? "to-do" : counter === "overdue" ? "overdue task" : "task";
+				return count === 1 ? `1 ${what} is on another day.` : `${count} ${what}s are on other days.`;
+			},
+			date: ({ unplanned }: { unplanned: boolean }) =>
+				unplanned ? "No unplanned tasks in this date range." : "No matching tasks in this date range.",
+			tags: ({ tag }: { tag?: string }) =>
+				tag ? `No matching tasks with ${tag}.` : "No matching tasks with the selected tags.",
+			priority: ({ priority }: { priority?: string }) =>
+				priority && priority !== "No"
+					? `No ${priority.toLowerCase()}-priority tasks.`
+					: "No matching tasks at the selected priorities.",
+			counter: "No matching tasks for this counter.",
+			none: "No matching tasks.",
+		},
+		recover: {
+			today: "Show other days",
+			date: "Remove date filter",
+			tags: "Remove tag filter",
+			priority: "Remove priority filter",
+			counter: "Show all statuses",
+		},
 	},
 	notices: {
 		impossibleDate: (p: { text: string; field: string | undefined; value: string | undefined }) =>

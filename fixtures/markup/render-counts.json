@@ -8,7 +8,7 @@
       "YearView": 4,
       "YearHeader": 4,
       "DateHeader": 19,
-      "NormalDateContent": 19,
+      "NormalDateContent": 20,
       "QuickEntry": 1,
       "QuickFilters": 1,
       "TodayFocus": 1,
@@ -22,7 +22,7 @@
       "DateStatusBadge": 124,
       "ModifyBadge": 174,
       "TaskItemView": 174,
-      "DateView": 23
+      "DateView": 24
     },
     "providers": {
       "QuickEntryHandlerContext": "new",
@@ -128,7 +128,7 @@
       "YearView": 4,
       "YearHeader": 4,
       "DateHeader": 19,
-      "NormalDateContent": 19,
+      "NormalDateContent": 20,
       "QuickEntry": 1,
       "QuickFilters": 1,
       "TodayFocus": 1,
@@ -142,7 +142,7 @@
       "DateStatusBadge": 113,
       "ModifyBadge": 82,
       "TaskItemView": 174,
-      "DateView": 23
+      "DateView": 24
     },
     "providers": {
       "QuickEntryHandlerContext": "same",
@@ -188,7 +188,7 @@
       "YearView": 4,
       "YearHeader": 4,
       "DateHeader": 19,
-      "NormalDateContent": 19,
+      "NormalDateContent": 20,
       "QuickEntry": 1,
       "QuickFilters": 2,
       "TodayFocus": 1,
@@ -202,7 +202,7 @@
       "DateStatusBadge": 0,
       "ModifyBadge": 1,
       "TaskItemView": 174,
-      "DateView": 19
+      "DateView": 20
     },
     "providers": {
       "QuickEntryHandlerContext": "same",
@@ -308,7 +308,7 @@
       "YearView": 4,
       "YearHeader": 4,
       "DateHeader": 19,
-      "NormalDateContent": 19,
+      "NormalDateContent": 20,
       "QuickEntry": 1,
       "QuickFilters": 2,
       "TodayFocus": 1,
@@ -322,7 +322,7 @@
       "DateStatusBadge": 2,
       "ModifyBadge": 1,
       "TaskItemView": 174,
-      "DateView": 19
+      "DateView": 20
     },
     "providers": {
       "QuickEntryHandlerContext": "same",
@@ -338,7 +338,7 @@
       "YearView": 4,
       "YearHeader": 4,
       "DateHeader": 19,
-      "NormalDateContent": 19,
+      "NormalDateContent": 20,
       "QuickEntry": 1,
       "QuickFilters": 2,
       "TodayFocus": 1,
@@ -352,7 +352,7 @@
       "DateStatusBadge": 2,
       "ModifyBadge": 1,
       "TaskItemView": 174,
-      "DateView": 19
+      "DateView": 20
     },
     "providers": {
       "QuickEntryHandlerContext": "same",
@@ -368,7 +368,7 @@
       "YearView": 4,
       "YearHeader": 4,
       "DateHeader": 19,
-      "NormalDateContent": 19,
+      "NormalDateContent": 20,
       "QuickEntry": 1,
       "QuickFilters": 2,
       "TodayFocus": 1,
@@ -382,7 +382,7 @@
       "DateStatusBadge": 2,
       "ModifyBadge": 1,
       "TaskItemView": 174,
-      "DateView": 19
+      "DateView": 20
     },
     "providers": {
       "QuickEntryHandlerContext": "same",
@@ -398,7 +398,7 @@
       "YearView": 4,
       "YearHeader": 4,
       "DateHeader": 19,
-      "NormalDateContent": 19,
+      "NormalDateContent": 20,
       "QuickEntry": 1,
       "QuickFilters": 2,
       "TodayFocus": 1,
@@ -412,7 +412,7 @@
       "DateStatusBadge": 2,
       "ModifyBadge": 1,
       "TaskItemView": 174,
-      "DateView": 19
+      "DateView": 20
     },
     "providers": {
       "QuickEntryHandlerContext": "same",

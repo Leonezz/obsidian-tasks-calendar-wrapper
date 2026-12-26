@@ -3,6 +3,12 @@
  */
 import { dayKey, dayKeyAfter, dayKeyOfWeekday, isoWeekday, type CountUnit, type DateValue } from "./dates";
 import { doneDateSymbol, dueDateSymbol, recurrenceSymbol, scheduledDateSymbol, startDateSymbol } from "./syntax";
+import type { LineTarget } from "./write";
+
+/** Identifies the insertion, even when a previous task in the same note has identical text. */
+export interface QuickEntryReceipt extends LineTarget {
+	readonly ambiguous: boolean;
+}
 
 /**
  * Turns a user supplied note path into the path of a markdown file in the vault.
@@ -25,6 +31,11 @@ export function parentFolder(path: string): string {
  * the line endings it already uses.
  */
 export function insertTaskUnderSection(content: string, section: string, taskLine: string): string {
+	return prepareTaskInsertion(content, section, taskLine).content;
+}
+
+/** Derive the exact row from the same edit the writer applies, including any new heading and blank line. */
+export function prepareTaskInsertion(content: string, section: string, taskLine: string) {
 	const eol = content.includes("\r\n") ? "\r\n" : "\n";
 	const endsWithEol = content.length === 0 || content.endsWith(eol);
 	const lines = content.length === 0 ? [] : content.split(eol);
@@ -42,7 +53,13 @@ export function insertTaskUnderSection(content: string, section: string, taskLin
 		const separator = lines.length > 0 && lines[lines.length - 1].trim() !== "" ? [""] : [];
 		result = [...lines, ...separator, heading, taskLine];
 	}
-	return result.join(eol) + (endsWithEol ? eol : "");
+	return {
+		content: result.join(eol) + (endsWithEol ? eol : ""),
+		line: headingIndex >= 0 ? headingIndex + 1 : result.length - 1,
+		ambiguous:
+			/[\r\n]/u.test(taskLine) ||
+			lines.some((line, i) => (i === 0 ? line.replace(/^\uFEFF/u, "") : line) === taskLine),
+	};
 }
 
 /** The settings that decide which notes quick entry offers. */
